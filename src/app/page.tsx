@@ -147,7 +147,7 @@ export default function EngineeringObservatoryPage() {
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#72D9C5]">
                 DEVRECALL · PERSISTENT INCIDENT INTELLIGENCE
               </p>
-              <h2 className="text-2xl font-semibold tracking-tight text-[#F0F5F0] sm:text-3xl">
+              <h2 className="type-display text-2xl text-[#F0F5F0] sm:text-3xl">
                 Every bug leaves a trace. Every fix becomes knowledge.
               </h2>
               <p className="text-sm leading-relaxed text-[#89958D]">
@@ -223,7 +223,7 @@ export default function EngineeringObservatoryPage() {
               </span>
               <Activity className="h-4 w-4 text-[#89958D]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F0F5F0]">
+            <p className="type-stat mt-2 text-2xl text-[#F0F5F0]">
               {hydrated ? analytics.total : "—"}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
@@ -240,7 +240,7 @@ export default function EngineeringObservatoryPage() {
               </span>
               <CheckCircle2 className="h-4 w-4 text-[#C5F36B]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
+            <p className="type-stat mt-2 text-2xl text-[#C5F36B]">
               {hydrated ? analytics.resolved : "—"}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
@@ -257,7 +257,7 @@ export default function EngineeringObservatoryPage() {
               </span>
               <XCircle className="h-4 w-4 text-[#FF735F]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#FF735F]">
+            <p className="type-stat mt-2 text-2xl text-[#FF735F]">
               {hydrated ? analytics.unresolved : "—"}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
@@ -272,7 +272,7 @@ export default function EngineeringObservatoryPage() {
               </span>
               <Database className="h-4 w-4 text-[#72D9C5]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#72D9C5]">
+            <p className="type-stat mt-2 text-2xl text-[#72D9C5]">
               {memoriesStoredLabel}
             </p>
             <p className="mt-1 truncate font-mono text-[11px] text-[#89958D]">

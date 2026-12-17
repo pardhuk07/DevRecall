@@ -95,7 +95,7 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
             <Activity className="h-4 w-4 stroke-[2.2]" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-[#F0F5F0]">
+            <div className="flex items-center gap-1.5 font-display text-sm font-semibold tracking-tight text-[#F0F5F0]">
               <span>DEVRECALL</span>
               <span className="rounded border border-white/[0.1] bg-[#19221F] px-1.5 py-0.5 font-mono text-[9px] font-medium text-[#72D9C5]">
                 v2.0
@@ -245,7 +245,7 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
           <div className="flex h-6 w-6 items-center justify-center rounded border border-[#C5F36B]/50 bg-[#C5F36B]/15 text-[#C5F36B]">
             <Activity className="h-3.5 w-3.5 stroke-[2.2]" />
           </div>
-          <span className="text-sm font-semibold tracking-tight">DEVRECALL</span>
+          <span className="font-display text-sm font-semibold tracking-tight">DEVRECALL</span>
         </Link>
         <button
           type="button"

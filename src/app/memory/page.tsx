@@ -322,7 +322,7 @@ export default function NeuralPondPage() {
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
               Memories Available
             </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#F0F5F0]">
+            <p className="type-stat mt-2 text-2xl text-[#F0F5F0]">
               {loading ? "..." : vault?.totalAvailable ?? 0}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
@@ -336,7 +336,7 @@ export default function NeuralPondPage() {
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
               Confirmed Resolved
             </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
+            <p className="type-stat mt-2 text-2xl text-[#C5F36B]">
               {loading ? "..." : resolvedCount}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
@@ -348,7 +348,7 @@ export default function NeuralPondPage() {
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
               Unsuccessful Attempts
             </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#FF735F]">
+            <p className="type-stat mt-2 text-2xl text-[#FF735F]">
               {loading ? "..." : unresolvedCount}
             </p>
             <p className="mt-1 text-xs text-[#89958D]">

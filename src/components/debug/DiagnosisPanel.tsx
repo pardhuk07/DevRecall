@@ -82,7 +82,7 @@ export function DiagnosisPanel({
               </span>
             )}
           </div>
-          <h2 className="text-lg font-semibold tracking-tight text-[#F0F5F0]">
+          <h2 className="type-section-title text-lg text-[#F0F5F0]">
             {diagnosis.title}
           </h2>
         </div>

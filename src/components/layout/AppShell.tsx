@@ -65,7 +65,7 @@ export function AppShell({
                   {eyebrow}
                 </p>
               )}
-              <h1 className="text-xl font-semibold tracking-tight text-[#F0F5F0]">
+              <h1 className="type-page-title text-xl text-[#F0F5F0]">
                 {title}
               </h1>
               <p className="mt-0.5 text-sm text-[#89958D]">{subtitle}</p>

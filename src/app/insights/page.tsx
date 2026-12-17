@@ -110,7 +110,7 @@ export default function InsightsPage() {
                 </span>
                 <CheckCircle2 className="h-4 w-4 text-[#C5F36B]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
+              <p className="type-stat mt-2 text-2xl text-[#C5F36B]">
                 {analytics.resolutionRate !== null
                   ? `${analytics.resolutionRate}%`
                   : "N/A"}
@@ -128,7 +128,7 @@ export default function InsightsPage() {
                 </span>
                 <Layers className="h-4 w-4 text-[#72D9C5]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#F0F5F0]">
+              <p className="type-stat mt-2 text-2xl text-[#F0F5F0]">
                 {analytics.byLanguage[0]?.name || "—"}
               </p>
               <p className="mt-1 text-xs text-[#89958D]">
@@ -143,7 +143,7 @@ export default function InsightsPage() {
                 </span>
                 <TrendingUp className="h-4 w-4 text-[#72D9C5]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#72D9C5]">
+              <p className="type-stat mt-2 text-2xl text-[#72D9C5]">
                 {
                   incidents.filter(
                     (i) => i.memoryEvidence?.status === "connected_with_matches"

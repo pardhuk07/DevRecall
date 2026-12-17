@@ -544,7 +544,7 @@ function ForensicLabContent() {
                 <MagneticButton
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded bg-[#C5F36B] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56] disabled:opacity-60"
+                  className="font-display flex w-full items-center justify-center gap-2 rounded bg-[#C5F36B] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56] disabled:opacity-60"
                 >
                   {loading ? (
                     <>
