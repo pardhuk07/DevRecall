@@ -62,8 +62,24 @@ export default function InsightsPage() {
       }
     >
       {!hydrated ? (
-        <div className="reflective-panel rounded-md p-8 font-mono text-xs text-[#89958D]">
-          Loading local telemetry...
+        <div className="space-y-6" aria-busy="true" aria-label="Loading analytics telemetry">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="reflective-panel rounded-md p-4">
+                <div className="h-3 w-32 animate-pulse rounded bg-white/[0.06]" />
+                <div className="mt-3 h-7 w-20 animate-pulse rounded bg-white/[0.08]" />
+                <div className="mt-2 h-3 w-40 animate-pulse rounded bg-white/[0.05]" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="reflective-panel rounded-md p-5">
+                <div className="h-3.5 w-48 animate-pulse rounded bg-white/[0.06]" />
+                <div className="mt-4 h-56 animate-pulse rounded bg-white/[0.04]" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : !hasData ? (
         <div className="reflective-panel flex flex-col items-center justify-center rounded-md p-12 text-center">

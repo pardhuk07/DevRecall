@@ -505,63 +505,77 @@ export default function NeuralPondPage() {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {classifiedMemories.map(
-                ({ mem, isUnresolved, isResolved, isDemo }, idx) => (
-                  <article
-                    key={mem.id || idx}
-                    className="reflective-panel reflective-panel-hover flex flex-col justify-between rounded-md p-4"
-                  >
-                    <div>
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-semibold text-[#F0F5F0]">
-                            #{idx + 1}
-                          </span>
-                          {mem.type && (
+                ({ mem, isUnresolved, isResolved, isDemo }, idx) => {
+                  const categoryLabel =
+                    typeof mem.metadata?.framework === "string" &&
+                    mem.metadata.framework !== "None / Vanilla"
+                      ? `${mem.metadata.language || "Stack"} · ${mem.metadata.framework}`
+                      : typeof mem.metadata?.language === "string"
+                        ? mem.metadata.language
+                        : mem.type || "Engineering Memory";
+
+                  return (
+                    <article
+                      key={mem.id || idx}
+                      className={`reflective-panel reflective-panel-hover flex flex-col justify-between rounded-md p-4 ${
+                        isUnresolved
+                          ? "border-[#FF735F]/35"
+                          : isResolved
+                            ? "border-[#72D9C5]/35"
+                            : ""
+                      }`}
+                    >
+                      <div>
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-semibold text-[#F0F5F0]">
+                              #{idx + 1}
+                            </span>
                             <span className="rounded border border-white/[0.1] bg-[#080D0C] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#89958D]">
-                              {mem.type}
+                              {categoryLabel}
                             </span>
-                          )}
-                          {isDemo && (
-                            <span className="rounded border border-[#72D9C5]/35 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#72D9C5]">
-                              Synthetic Demo
-                            </span>
-                          )}
+                            {isDemo && (
+                              <span className="rounded border border-[#72D9C5]/35 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#72D9C5]">
+                                Synthetic Demo
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {isResolved && (
+                              <span className="rounded border border-[#72D9C5]/40 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#72D9C5]">
+                                Resolved
+                              </span>
+                            )}
+                            {isUnresolved && (
+                              <span className="rounded border border-[#FF735F]/40 bg-[#FF735F]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#FF735F]">
+                                Failed Attempt
+                              </span>
+                            )}
+                            {mem.mentionedAt && (
+                              <span className="font-mono text-[10px] text-[#5F6B64]">
+                                {mem.mentionedAt.slice(0, 10)}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {isResolved && (
-                            <span className="rounded border border-[#C5F36B]/35 bg-[#C5F36B]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#C5F36B]">
-                              Resolved
-                            </span>
+                        <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#D0DBD3]">
+                          {mem.text}
+                        </p>
+                      </div>
+
+                      {(mem.context || mem.documentId) && (
+                        <div className="mt-3 border-t border-white/[0.08] pt-2 font-mono text-[10px] text-[#5F6B64]">
+                          {mem.context && (
+                            <span className="mr-3">ctx: {mem.context}</span>
                           )}
-                          {isUnresolved && (
-                            <span className="rounded border border-[#FF735F]/40 bg-[#FF735F]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#FF735F]">
-                              Unresolved
-                            </span>
-                          )}
-                          {mem.mentionedAt && (
-                            <span className="font-mono text-[10px] text-[#5F6B64]">
-                              {mem.mentionedAt.slice(0, 10)}
-                            </span>
-                          )}
+                          {mem.documentId && <span>doc: {mem.documentId}</span>}
                         </div>
-                      </div>
-
-                      <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#D0DBD3]">
-                        {mem.text}
-                      </p>
-                    </div>
-
-                    {(mem.context || mem.documentId) && (
-                      <div className="mt-3 border-t border-white/[0.08] pt-2 font-mono text-[10px] text-[#5F6B64]">
-                        {mem.context && (
-                          <span className="mr-3">ctx: {mem.context}</span>
-                        )}
-                        {mem.documentId && <span>doc: {mem.documentId}</span>}
-                      </div>
-                    )}
-                  </article>
-                )
+                      )}
+                    </article>
+                  );
+                }
               )}
             </div>
           )}

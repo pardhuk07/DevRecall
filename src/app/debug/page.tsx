@@ -6,8 +6,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
+  CheckCircle2,
   ClipboardPaste,
   Eraser,
+  FileCode2,
   GitCompare,
   Loader2,
   ShieldAlert,
@@ -23,6 +25,7 @@ import { MemoryEvidence } from "@/components/debug/MemoryEvidence";
 import { GlassFracture } from "@/components/effects/GlassFracture";
 import { PondRipple } from "@/components/effects/PondRipple";
 import { MagneticButton } from "@/components/ui/MagneticButton";
+import { ToastBanner, type ToastMessage } from "@/components/ui/Toast";
 import { useIncidents } from "@/hooks/useIncidents";
 import {
   MAX_CODE_LENGTH,
@@ -36,13 +39,6 @@ import {
   type DebugAnalysisResponse,
   type IncidentRecord,
 } from "@/types/devrecall";
-
-const PROGRESS_STAGES = [
-  "Reading error logs",
-  "Searching Hindsight memory",
-  "Analysing root cause",
-  "Reconstructing diagnosis",
-];
 
 const PRISMA_SAMPLE = {
   language: "TypeScript",
@@ -60,7 +56,20 @@ export const prisma = new PrismaClient();`,
     "Happens right after pulling latest changes and running next dev locally with a copied .env file.",
 };
 
-function ForensicLabContent() {
+const PYTHON_SAMPLE = {
+  language: "Python",
+  framework: "FastAPI",
+  environment: "Local",
+  errorMessage: `Traceback (most recent call last):
+  File "/app/src/api/billing.py", line 42, in calculate_tax_rate
+    effective_rate = total_tax / subtotal_amount
+ZeroDivisionError: division by zero`,
+  codeSnippet: `def calculate_tax_rate(total_tax: float, subtotal_amount: float) -> float:
+    return total_tax / subtotal_amount`,
+  context: "Occurs when an order contains only free-tier promotional credits ($0.00 subtotal).",
+};
+
+function DebuggingLabContent() {
   const searchParams = useSearchParams();
   const shouldReduceMotion = useReducedMotion();
   const { upsertIncident, mergeDemoIncidents } = useIncidents();
@@ -74,7 +83,9 @@ function ForensicLabContent() {
   const [compareWithBaseline, setCompareWithBaseline] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [loadingStageIndex, setLoadingStageIndex] = useState(0);
+  const [requestPhase, setRequestPhase] = useState<
+    "idle" | "validated" | "awaiting_backend"
+  >("idle");
   const [fractureActive, setFractureActive] = useState(false);
   const [fractureKey, setFractureKey] = useState(0);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -84,7 +95,7 @@ function ForensicLabContent() {
     null
   );
   const [seedingDemo, setSeedingDemo] = useState(false);
-  const [seedNotice, setSeedNotice] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const lineNumbers = useMemo(() => {
     const count = Math.max(8, errorMessage.split(/\r?\n/).length);
@@ -99,21 +110,9 @@ function ForensicLabContent() {
       setErrorMessage(PRISMA_SAMPLE.errorMessage);
       setCodeSnippet(PRISMA_SAMPLE.codeSnippet);
       setContext(PRISMA_SAMPLE.context);
+      setCompareWithBaseline(true);
     }
   }, [searchParams]);
-
-  useEffect(() => {
-    if (!loading) {
-      setLoadingStageIndex(0);
-      return;
-    }
-    const interval = setInterval(() => {
-      setLoadingStageIndex((prev) =>
-        prev < PROGRESS_STAGES.length - 1 ? prev + 1 : prev
-      );
-    }, 900);
-    return () => clearInterval(interval);
-  }, [loading]);
 
   const triggerGlassFracture = () => {
     setFractureKey((k) => k + 1);
@@ -121,6 +120,16 @@ function ForensicLabContent() {
     setTimeout(() => {
       setFractureActive(false);
     }, 820);
+  };
+
+  const handleLoadExample = () => {
+    setLanguage(PYTHON_SAMPLE.language);
+    setFramework(PYTHON_SAMPLE.framework);
+    setEnvironment(PYTHON_SAMPLE.environment);
+    setErrorMessage(PYTHON_SAMPLE.errorMessage);
+    setCodeSnippet(PYTHON_SAMPLE.codeSnippet);
+    setContext(PYTHON_SAMPLE.context);
+    setValidationError(null);
   };
 
   const handlePaste = async () => {
@@ -148,7 +157,6 @@ function ForensicLabContent() {
   const handleSeedDemo = async () => {
     if (seedingDemo) return;
     setSeedingDemo(true);
-    setSeedNotice(null);
     setApiError(null);
     try {
       const res = await fetch("/api/demo/seed", { method: "POST" });
@@ -166,13 +174,23 @@ function ForensicLabContent() {
       setCodeSnippet(PRISMA_SAMPLE.codeSnippet);
       setContext(PRISMA_SAMPLE.context);
       setCompareWithBaseline(true);
-      setSeedNotice(
-        "Demo memories seeded into Hindsight and follow-up Prisma error loaded. Click Investigate → to trigger recall and comparison."
-      );
+      setToast({
+        id: `seed-${Date.now()}`,
+        tone: "success",
+        title: "Demo memory seeded & Prisma sample loaded",
+        description:
+          "Click Investigate to run Hindsight recall and side-by-side comparison.",
+      });
     } catch (err) {
-      setApiError(
-        err instanceof Error ? err.message : "Failed to seed demo memory."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to seed demo memory.";
+      setApiError(msg);
+      setToast({
+        id: `seed-err-${Date.now()}`,
+        tone: "error",
+        title: "Demo seeding failed",
+        description: msg,
+      });
     } finally {
       setSeedingDemo(false);
     }
@@ -197,13 +215,14 @@ function ForensicLabContent() {
       return;
     }
 
-    // Non-blocking signature glass fracture impact on console
+    // Real synchronous validation completed before backend request begins
+    setRequestPhase("validated");
     triggerGlassFracture();
     setLoading(true);
-    setLoadingStageIndex(0);
     const submittedAt = new Date().toISOString();
 
     try {
+      setRequestPhase("awaiting_backend");
       const useCompare = forceCompare ?? compareWithBaseline;
       const res = await fetch("/api/debug", {
         method: "POST",
@@ -258,6 +277,7 @@ function ForensicLabContent() {
         status: "open",
         diagnosis: analysis.diagnosis,
         memoryEvidence: analysis.memoryEvidence,
+        baselineComparison: analysis.baselineComparison,
         timeline: fullTimeline,
         createdAt: now,
         updatedAt: now,
@@ -273,31 +293,52 @@ function ForensicLabContent() {
       );
     } finally {
       setLoading(false);
+      setRequestPhase("idle");
     }
   };
 
   const handleFeedbackSaved = (updated: IncidentRecord) => {
     void upsertIncident(updated);
     setActiveIncident(updated);
+    if (updated.feedback?.retainedToHindsight) {
+      setToast({
+        id: `fb-${Date.now()}`,
+        tone: "success",
+        title:
+          updated.status === "resolved"
+            ? "Resolution retained in Hindsight"
+            : "Failed attempt retained as known trap",
+        description: `Incident ${updated.id} added to persistent team memory.`,
+      });
+    } else if (updated.feedback) {
+      setToast({
+        id: `fb-warn-${Date.now()}`,
+        tone: "error",
+        title: "Saved locally, Hindsight retention failed",
+        description: updated.feedback.retentionError,
+      });
+    }
   };
 
   return (
     <AppShell
-      eyebrow="FORENSIC LAB"
-      title="Incident Investigation Workbench"
-      subtitle="Submit an error trace in the Investigation Console. Hindsight recalls prior incidents before Groq reconstructs the root cause."
+      eyebrow="DEBUGGING LAB"
+      title="Forensic Investigation Workspace"
+      subtitle="Submit a stack trace. Hindsight searches team memory before Groq reconstructs the root cause and fix."
       actions={
         <button
           type="button"
           disabled={seedingDemo || loading}
           onClick={() => void handleSeedDemo()}
-          className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 font-mono text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5] disabled:opacity-50"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#72D9C5]" />
-          {seedingDemo ? "Seeding..." : "Load Demo Memory + Sample"}
+          {seedingDemo ? "Seeding…" : "Load Demo Memory + Sample"}
         </button>
       }
     >
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+
       <div className="space-y-5">
         {/* Security Notice */}
         <div className="flex items-start gap-2.5 rounded border border-white/[0.09] bg-[#111917] px-4 py-2.5 text-xs text-[#89958D]">
@@ -307,16 +348,10 @@ function ForensicLabContent() {
               Security Safeguard:
             </strong>{" "}
             Do not paste <code className="font-mono text-[#72D9C5]">.env</code>{" "}
-            files, passwords, or API tokens. Submitted logs are automatically scrubbed
-            for credentials before Groq inference or Hindsight retention.
+            files, passwords, or API tokens. Logs are scrubbed for secrets before
+            Groq inference or Hindsight retention.
           </span>
         </div>
-
-        {seedNotice && (
-          <div className="rounded border border-[#72D9C5]/35 bg-[#72D9C5]/10 px-4 py-2.5 text-sm text-[#72D9C5]">
-            {seedNotice}
-          </div>
-        )}
 
         {/* Two-Region Forensic Lab Layout */}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -414,7 +449,7 @@ function ForensicLabContent() {
                 </div>
               </div>
 
-              {/* Refined Code-Editor Error Input with Line-Number Gutter */}
+              {/* Error Editor with Line-Number Gutter */}
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label
@@ -423,11 +458,19 @@ function ForensicLabContent() {
                   >
                     Error / Stack Trace <span className="text-[#FF735F]">*</span>
                   </label>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-[10px] text-[#5F6B64]">
                       {errorMessage.length.toLocaleString()} /{" "}
                       {MAX_ERROR_LENGTH.toLocaleString()}
                     </span>
+                    <button
+                      type="button"
+                      onClick={handleLoadExample}
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-[#19221F] px-2 py-0.5 font-mono text-[10px] text-[#72D9C5] hover:border-[#72D9C5]/50"
+                    >
+                      <FileCode2 className="h-3 w-3" />
+                      Example
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handlePaste()}
@@ -549,11 +592,11 @@ function ForensicLabContent() {
                   {loading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Investigating...
+                      Investigating…
                     </>
                   ) : (
                     <>
-                      Investigate
+                      Submit for Investigation
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -567,17 +610,14 @@ function ForensicLabContent() {
             {/* Idle State */}
             {!loading && !result && !apiError && (
               <div className="reflective-panel rounded-md p-6">
-                <PondRipple
-                  mode="idle"
-                  label="AWAITING INVESTIGATION"
-                />
-                <div className="mt-5 grid gap-3 sm:grid-cols-3 text-xs">
+                <PondRipple mode="idle" label="AWAITING INVESTIGATION" />
+                <div className="mt-5 grid gap-3 text-xs sm:grid-cols-3">
                   <div className="rounded border border-white/[0.08] bg-[#080D0C] p-3">
                     <p className="font-mono text-[10px] uppercase tracking-wider text-[#FF735F]">
                       1. Glass Fracture
                     </p>
                     <p className="mt-1 text-[#89958D]">
-                      Incident trace triggers input validation and secret redaction.
+                      Validates stack trace and redacts sensitive tokens.
                     </p>
                   </div>
                   <div className="rounded border border-white/[0.08] bg-[#080D0C] p-3">
@@ -585,7 +625,7 @@ function ForensicLabContent() {
                       2. Pond Ripple
                     </p>
                     <p className="mt-1 text-[#89958D]">
-                      Hindsight searches persistent memory and scores relevance.
+                      Hindsight retrieves prior incidents and scores relevance.
                     </p>
                   </div>
                   <div className="rounded border border-white/[0.08] bg-[#080D0C] p-3">
@@ -593,39 +633,35 @@ function ForensicLabContent() {
                       3. Reconstruction
                     </p>
                     <p className="mt-1 text-[#89958D]">
-                      Groq synthesizes root cause, fixes, and timeline evidence.
+                      Groq diagnoses root cause, avoids known traps, and cites history.
                     </p>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Loading State — Pond Ripple Recall */}
+            {/* Honest Indeterminate Loading State (No Timer-Faked Checkmarks) */}
             {loading && (
               <div className="reflective-panel space-y-4 rounded-md p-5">
                 <PondRipple
                   mode="recall"
-                  label="HINDSIGHT RECALL & ROOT-CAUSE ANALYSIS"
+                  label="SEARCHING HINDSIGHT MEMORY & GENERATING DIAGNOSIS"
                 />
-                <div className="grid gap-2 sm:grid-cols-4">
-                  {PROGRESS_STAGES.map((stage, idx) => {
-                    const active = idx === loadingStageIndex;
-                    const passed = idx < loadingStageIndex;
-                    return (
-                      <div
-                        key={stage}
-                        className={`rounded border px-3 py-2 font-mono text-[11px] ${
-                          active
-                            ? "border-[#72D9C5]/60 bg-[#19221F] text-[#72D9C5]"
-                            : passed
-                              ? "border-[#C5F36B]/40 bg-[#111917] text-[#C5F36B]"
-                              : "border-white/[0.07] bg-[#080D0C] text-[#5F6B64]"
-                        }`}
-                      >
-                        {idx + 1}. {stage}
-                      </div>
-                    );
-                  })}
+                <div className="space-y-2 rounded border border-white/[0.08] bg-[#080D0C] p-3.5 text-xs">
+                  <div className="flex items-center gap-2 text-[#C5F36B]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="font-mono">
+                      1. Client input validated ({language} · {framework})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[#72D9C5]">
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                    <span className="font-mono">
+                      {requestPhase === "awaiting_backend"
+                        ? "2. Running server pipeline: Hindsight recall → relevance filtering → Groq diagnosis…"
+                        : "2. Dispatching investigation request…"}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
@@ -649,11 +685,19 @@ function ForensicLabContent() {
                 {result.redaction.redactionCount > 0 && (
                   <div className="rounded border border-[#72D9C5]/35 bg-[#72D9C5]/10 px-4 py-2.5 font-mono text-xs text-[#72D9C5]">
                     Auto-redacted {result.redaction.redactionCount} sensitive
-                    credential{result.redaction.redactionCount === 1 ? "" : "s"}{" "}
-                    ({result.redaction.categories.join(", ")}) before LLM &
+                    credential
+                    {result.redaction.redactionCount === 1 ? "" : "s"} (
+                    {result.redaction.categories.join(", ")}) before LLM &
                     memory calls.
                   </div>
                 )}
+
+                <DiagnosisPanel
+                  diagnosis={result.diagnosis}
+                  incidentId={result.incidentId}
+                  model={result.model}
+                  memoryCount={result.memoryEvidence.count}
+                />
 
                 <MemoryEvidence
                   memoryEvidence={result.memoryEvidence}
@@ -661,13 +705,6 @@ function ForensicLabContent() {
                   previousFailedApproachesWarning={
                     result.diagnosis.previousFailedApproachesWarning
                   }
-                />
-
-                <DiagnosisPanel
-                  diagnosis={result.diagnosis}
-                  incidentId={result.incidentId}
-                  model={result.model}
-                  memoryCount={result.memoryEvidence.count}
                 />
 
                 <InvestigationTimeline
@@ -682,7 +719,8 @@ function ForensicLabContent() {
                         Compare Memory-Aware vs Baseline AI
                       </p>
                       <p className="text-xs text-[#89958D]">
-                        Run a stateless diagnosis on demand to inspect how Hindsight memory changed the recommendation.
+                        Run a stateless diagnosis on demand to inspect how
+                        Hindsight memory changed the recommendation.
                       </p>
                     </div>
                     <button
@@ -723,11 +761,11 @@ export default function DebugPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#080D0C] p-8 font-mono text-xs text-[#89958D]">
-          Loading Forensic Lab...
+          Loading Debugging Lab...
         </div>
       }
     >
-      <ForensicLabContent />
+      <DebuggingLabContent />
     </Suspense>
   );
 }

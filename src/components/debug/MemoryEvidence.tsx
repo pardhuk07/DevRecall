@@ -1,10 +1,12 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   Database,
   History,
@@ -38,14 +40,12 @@ export function MemoryEvidence({
     Boolean(summary && summary.unsuccessfulApproaches.length > 0);
 
   return (
-    <section
-      className="rounded-md border border-[#72D9C5]/25 bg-[#111917]/90 backdrop-blur-sm"
-    >
+    <section className="rounded-md border border-[#72D9C5]/25 bg-[#111917]/90 backdrop-blur-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] bg-[#0B1210] px-4 py-3">
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-[#72D9C5]" />
           <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[#F0F5F0]">
-            What DevRecall Remembered · Hindsight Memory
+            Historical Evidence · Hindsight Memory
           </h2>
         </div>
 
@@ -78,16 +78,16 @@ export function MemoryEvidence({
             {typeof memoryEvidence.filteredOutCount === "number" &&
               memoryEvidence.filteredOutCount > 0 && (
                 <span className="font-mono text-[10px] text-[#89958D]">
-                  {memoryEvidence.filteredOutCount} weakly related candidate(s) filtered out
+                  {memoryEvidence.filteredOutCount} weakly related candidate(s)
+                  filtered out
                 </span>
               )}
           </div>
-          <p className="mt-0.5 font-mono text-xs text-[#F0F5F0] break-words">
+          <p className="mt-0.5 break-words font-mono text-xs text-[#F0F5F0]">
             {memoryEvidence.query}
           </p>
         </div>
 
-        {/* Status-specific body */}
         {isError ? (
           <div className="flex items-start gap-2.5 rounded border border-[#FF735F]/35 bg-[#FF735F]/10 p-3 text-sm text-[#FF998A]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF735F]" />
@@ -111,12 +111,11 @@ export function MemoryEvidence({
           </div>
         ) : (
           <div className="space-y-3">
-            {/* Previous Unsuccessful Approach Warning */}
             {hasUnresolvedWarning && (
               <div className="rounded border border-[#FF735F]/40 bg-[#FF735F]/10 p-3.5">
                 <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#FF735F]">
                   <AlertTriangle className="h-4 w-4 text-[#FF735F]" />
-                  Previous Unsuccessful Approach Detected
+                  Previously Failed Approach — Known Trap
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#F0F5F0]">
                   {previousFailedApproachesWarning?.trim() ||
@@ -125,7 +124,6 @@ export function MemoryEvidence({
               </div>
             )}
 
-            {/* Structured Summary: What DevRecall Remembered */}
             {summary && (
               <div className="grid gap-3 md:grid-cols-3">
                 <div className="rounded border border-white/[0.08] bg-[#19221F]/65 p-3">
@@ -140,15 +138,15 @@ export function MemoryEvidence({
                     </ul>
                   ) : (
                     <p className="mt-1.5 text-xs text-[#5F6B64]">
-                      See recalled context below
+                      See retrieved evidence below
                     </p>
                   )}
                 </div>
 
-                <div className="rounded border border-[#C5F36B]/25 bg-[#C5F36B]/[0.05] p-3">
-                  <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C5F36B]">
+                <div className="rounded border border-[#72D9C5]/25 bg-[#72D9C5]/[0.05] p-3">
+                  <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#72D9C5]">
                     <CheckCircle2 className="h-3 w-3" />
-                    Previous Successful Fixes
+                    Confirmed Fixes
                   </p>
                   {summary.successfulApproaches.length > 0 ? (
                     <ul className="mt-1.5 space-y-1 text-xs text-[#F0F5F0]">
@@ -166,7 +164,7 @@ export function MemoryEvidence({
                 <div className="rounded border border-[#FF735F]/25 bg-[#FF735F]/[0.06] p-3">
                   <p className="flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FF735F]">
                     <XCircle className="h-3 w-3" />
-                    Previous Unsuccessful Attempts
+                    Failed Attempts
                   </p>
                   {summary.unsuccessfulApproaches.length > 0 ? (
                     <ul className="mt-1.5 space-y-1 text-xs text-[#F0F5F0]">
@@ -186,7 +184,7 @@ export function MemoryEvidence({
             <div className="rounded border border-[#72D9C5]/30 bg-[#72D9C5]/[0.06] p-3">
               <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#72D9C5]">
                 <Sparkles className="h-3.5 w-3.5" />
-                How Historical Evidence Influenced This Diagnosis
+                Relationship to Current Investigation
               </div>
               <p className="mt-1 text-sm leading-relaxed text-[#F0F5F0]">
                 {memoryInfluence}
@@ -195,7 +193,7 @@ export function MemoryEvidence({
 
             <div className="space-y-2.5">
               <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#89958D]">
-                Retrieved Debugging Experiences & Relevance Evaluation
+                Retrieved Hindsight Memories (Inspect Original Incident Where Linked)
               </p>
               {memoryEvidence.memories.map((mem, idx) => {
                 const { isUnresolved, isResolved, isDemo } =
@@ -207,19 +205,49 @@ export function MemoryEvidence({
                       ? "Related"
                       : null;
 
+                const linkedIncidentId =
+                  typeof mem.metadata?.incidentId === "string"
+                    ? mem.metadata.incidentId
+                    : null;
+
                 return (
                   <motion.div
                     key={mem.id || idx}
                     initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, delay: Math.min(idx * 0.05, 0.2) }}
-                    className="rounded border border-white/[0.08] bg-[#080D0C] p-3"
+                    transition={{
+                      duration: 0.2,
+                      delay: Math.min(idx * 0.05, 0.2),
+                    }}
+                    className={`rounded border bg-[#080D0C] p-3 ${
+                      isUnresolved
+                        ? "border-[#FF735F]/35"
+                        : isResolved
+                          ? "border-[#72D9C5]/35"
+                          : "border-white/[0.08]"
+                    }`}
                   >
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[11px] font-semibold text-[#F0F5F0]">
                           Memory #{idx + 1}
                         </span>
+                        {linkedIncidentId ? (
+                          <Link
+                            href={`/incidents?id=${encodeURIComponent(
+                              linkedIncidentId
+                            )}`}
+                            className="inline-flex items-center gap-0.5 rounded border border-[#72D9C5]/35 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#72D9C5] hover:bg-[#72D9C5]/20"
+                          >
+                            {linkedIncidentId}
+                            <ArrowUpRight className="h-2.5 w-2.5" />
+                          </Link>
+                        ) : mem.documentId ? (
+                          <span className="rounded border border-white/[0.1] bg-[#111917] px-1.5 py-0.5 font-mono text-[10px] text-[#89958D]">
+                            {mem.documentId}
+                          </span>
+                        ) : null}
+
                         {relevanceLabel && (
                           <span
                             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
@@ -231,11 +259,6 @@ export function MemoryEvidence({
                             {relevanceLabel}
                           </span>
                         )}
-                        {mem.type && (
-                          <span className="rounded border border-white/[0.1] bg-[#111917] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#89958D]">
-                            {mem.type}
-                          </span>
-                        )}
                         {isDemo && (
                           <span className="rounded border border-[#72D9C5]/30 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#72D9C5]">
                             Synthetic Demo
@@ -244,14 +267,17 @@ export function MemoryEvidence({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {isResolved && (
-                          <span className="rounded border border-[#C5F36B]/35 bg-[#C5F36B]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#C5F36B]">
-                            Confirmed Resolved
+                        {isResolved ? (
+                          <span className="rounded border border-[#72D9C5]/40 bg-[#72D9C5]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#72D9C5]">
+                            Confirmed Developer Feedback
                           </span>
-                        )}
-                        {isUnresolved && (
+                        ) : isUnresolved ? (
                           <span className="rounded border border-[#FF735F]/40 bg-[#FF735F]/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#FF735F]">
-                            Prior Attempt Failed
+                            Failed Attempt
+                          </span>
+                        ) : (
+                          <span className="rounded border border-white/[0.1] bg-[#111917] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#89958D]">
+                            Retrieved Historical Info
                           </span>
                         )}
                         {mem.mentionedAt && (
@@ -264,7 +290,7 @@ export function MemoryEvidence({
 
                     {mem.relevanceReasons && mem.relevanceReasons.length > 0 && (
                       <p className="mb-1.5 font-mono text-[10px] text-[#72D9C5]">
-                        Why selected: {mem.relevanceReasons.join(" · ")}
+                        Why selected: {mem.relevanceReasons.join(" · ")} · Source: Hindsight Bank
                       </p>
                     )}
 

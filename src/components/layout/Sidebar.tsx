@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   BarChart3,
@@ -14,6 +13,8 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { HealthCheckResponse } from "@/types/devrecall";
 
 interface NavItem {
@@ -26,27 +27,27 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    label: "Observatory",
-    sublabel: "Overview",
+    label: "Overview",
+    sublabel: "Command Center",
     href: "/",
     icon: LayoutGrid,
   },
   {
-    label: "Forensic Lab",
-    sublabel: "New Debug",
+    label: "Debugging Lab",
+    sublabel: "Forensic Console",
     href: "/debug",
     icon: Bug,
     tag: "CORE",
   },
   {
-    label: "Archive",
-    sublabel: "Incidents",
+    label: "Incident History",
+    sublabel: "Archive",
     href: "/incidents",
     icon: FileWarning,
   },
   {
-    label: "Neural Pond",
-    sublabel: "Memory Vault",
+    label: "Memory Vault",
+    sublabel: "Neural Pond",
     href: "/memory",
     icon: Database,
   },
@@ -66,6 +67,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
   const pathname = usePathname();
+  const shouldReduceMotion = useReducedMotion();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const hindsightStatus = health?.hindsight.status ?? "disconnected";
@@ -96,13 +98,13 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
           </div>
           <div>
             <div className="flex items-center gap-1.5 font-display text-sm font-semibold tracking-tight text-[#F0F5F0]">
-              <span>DEVRECALL</span>
+              <span>DevRecall</span>
               <span className="rounded border border-white/[0.1] bg-[#19221F] px-1.5 py-0.5 font-mono text-[9px] font-medium text-[#72D9C5]">
                 v2.0
               </span>
             </div>
             <p className="font-mono text-[10px] uppercase tracking-widest text-[#89958D]">
-              Forensic Memory
+              Incident Memory
             </p>
           </div>
         </Link>
@@ -120,7 +122,7 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
       {/* Navigation */}
       <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Primary Navigation">
         <p className="px-2.5 pb-1.5 font-mono text-[10px] font-medium uppercase tracking-widest text-[#5F6B64]">
-          Modules
+          Platform
         </p>
         {NAV_ITEMS.map((item) => {
           const isActive =
@@ -141,8 +143,10 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
               }`}
             >
               {isActive && (
-                <span
+                <motion.span
+                  layoutId={shouldReduceMotion ? undefined : "sidebar-active-pill"}
                   aria-hidden="true"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
                   className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-[#C5F36B]"
                 />
               )}
@@ -245,7 +249,9 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
           <div className="flex h-6 w-6 items-center justify-center rounded border border-[#C5F36B]/50 bg-[#C5F36B]/15 text-[#C5F36B]">
             <Activity className="h-3.5 w-3.5 stroke-[2.2]" />
           </div>
-          <span className="font-display text-sm font-semibold tracking-tight">DEVRECALL</span>
+          <span className="font-display text-sm font-semibold tracking-tight">
+            DevRecall
+          </span>
         </Link>
         <button
           type="button"

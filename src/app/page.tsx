@@ -1,42 +1,38 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
+  AlertOctagon,
   ArrowRight,
   CheckCircle2,
+  Clock,
+  Cpu,
   Database,
   FileWarning,
+  GitCompare,
+  History,
+  Search,
+  ShieldAlert,
   Sparkles,
-  XCircle,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
 import { MemoryField } from "@/components/effects/MemoryField";
 import { MagneticButton } from "@/components/ui/MagneticButton";
-import {
-  DemoBadge,
-  SeverityBadge,
-  StatusBadge,
-} from "@/components/ui/StatusBadges";
+import { DemoBadge, StatusBadge } from "@/components/ui/StatusBadges";
+import { ToastBanner, type ToastMessage } from "@/components/ui/Toast";
 import { useIncidents } from "@/hooks/useIncidents";
+import { classifyHindsightMemory } from "@/lib/memory-utils";
 import type { MemoryVaultResponse } from "@/types/devrecall";
 
-export default function EngineeringObservatoryPage() {
+export default function EngineeringCommandCenterPage() {
+  const shouldReduceMotion = useReducedMotion();
   const {
     incidents,
     hydrated,
     analytics,
-    extendedAnalytics,
     mergeDemoIncidents,
     demoSeeded,
   } = useIncidents();
@@ -46,21 +42,23 @@ export default function EngineeringObservatoryPage() {
   );
   const [memoryLoading, setMemoryLoading] = useState(true);
   const [seedingDemo, setSeedingDemo] = useState(false);
-  const [seedFeedback, setSeedFeedback] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  // Dashboard table local filter
+  const [recentSearch, setRecentSearch] = useState("");
+  const [recentStatus, setRecentStatus] = useState<string>("all");
+  const [selectedComparedId, setSelectedComparedId] = useState<string>("");
 
   const fetchMemories = useCallback(async () => {
     setMemoryLoading(true);
     try {
-      const res = await fetch("/api/memory?limit=20", { cache: "no-store" });
+      const res = await fetch("/api/memory?limit=30", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as MemoryVaultResponse;
         setMemoryVault(data);
       }
     } catch {
-      // handled via null memoryVault
+      // handled gracefully via null memoryVault
     } finally {
       setMemoryLoading(false);
     }
@@ -73,7 +71,6 @@ export default function EngineeringObservatoryPage() {
   const handleLoadDemo = async () => {
     if (seedingDemo) return;
     setSeedingDemo(true);
-    setSeedFeedback(null);
     try {
       const res = await fetch("/api/demo/seed", { method: "POST" });
       const data = await res.json();
@@ -83,15 +80,20 @@ export default function EngineeringObservatoryPage() {
       if (Array.isArray(data.incidents)) {
         await mergeDemoIncidents(data.incidents);
       }
-      setSeedFeedback({
-        ok: true,
-        message: data.message || "Demo memories seeded to Hindsight.",
+      setToast({
+        id: `demo-${Date.now()}`,
+        tone: "success",
+        title: "Demo memories retained in Hindsight",
+        description:
+          "3 synthetic debugging experiences loaded. Test a Prisma P1001 follow-up in Debugging Lab.",
       });
       await fetchMemories();
     } catch (err) {
-      setSeedFeedback({
-        ok: false,
-        message:
+      setToast({
+        id: `demo-err-${Date.now()}`,
+        tone: "error",
+        title: "Demo seeding failed",
+        description:
           err instanceof Error ? err.message : "Failed to seed demo memory.",
       });
     } finally {
@@ -99,17 +101,128 @@ export default function EngineeringObservatoryPage() {
     }
   };
 
-  const recentIncidents = incidents.slice(0, 6);
+  // Real metrics strictly derived from actual data
   const memoriesStoredLabel = memoryLoading
-    ? "..."
+    ? "…"
     : memoryVault?.status === "connected"
       ? String(memoryVault.totalAvailable)
-      : "Offline";
+      : "Unavailable";
+
+  const unresolvedMemoryCount = useMemo(() => {
+    if (memoryVault?.status !== "connected") return 0;
+    return memoryVault.memories.filter(
+      (m) => classifyHindsightMemory(m).isUnresolved
+    ).length;
+  }, [memoryVault]);
+
+  const failedFixesAvoidedCount = Math.max(
+    analytics.unresolved,
+    unresolvedMemoryCount
+  );
+
+  // Real saved Baseline vs Memory-Aware comparison
+  const comparedIncidents = useMemo(
+    () => incidents.filter((inc) => Boolean(inc.baselineComparison)),
+    [incidents]
+  );
+
+  const activeComparedIncident = useMemo(() => {
+    if (comparedIncidents.length === 0) return null;
+    return (
+      comparedIncidents.find((i) => i.id === selectedComparedId) ??
+      comparedIncidents[0]
+    );
+  }, [comparedIncidents, selectedComparedId]);
+
+  // Recent investigations filter
+  const filteredRecent = useMemo(() => {
+    const q = recentSearch.trim().toLowerCase();
+    return incidents
+      .filter((inc) => {
+        if (recentStatus !== "all" && inc.status !== recentStatus) return false;
+        if (q) {
+          const hay =
+            `${inc.id} ${inc.title} ${inc.language} ${inc.framework}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .slice(0, 6);
+  }, [incidents, recentSearch, recentStatus]);
+
+  // Known Traps (only real unresolved incidents)
+  const knownTraps = useMemo(
+    () => incidents.filter((inc) => inc.status === "unresolved"),
+    [incidents]
+  );
+
+  // Real chronological activity timeline aggregated across investigations
+  const recentActivityEvents = useMemo(() => {
+    const collected: Array<{
+      id: string;
+      incidentId: string;
+      incidentTitle: string;
+      event: string;
+      timestamp: string;
+      status: "completed" | "failed" | "info";
+      details?: string;
+    }> = [];
+
+    for (const inc of incidents.slice(0, 8)) {
+      if (inc.timeline && inc.timeline.length > 0) {
+        for (const evt of inc.timeline) {
+          if (
+            /recall|retrieved|diagnosis|resolved|unresolved|retention/i.test(
+              evt.event
+            )
+          ) {
+            collected.push({
+              id: `${inc.id}-${evt.id}`,
+              incidentId: inc.id,
+              incidentTitle: inc.title,
+              event: evt.event,
+              timestamp: evt.timestamp,
+              status: evt.status,
+              details: evt.details,
+            });
+          }
+        }
+      } else {
+        collected.push({
+          id: `${inc.id}-created`,
+          incidentId: inc.id,
+          incidentTitle: inc.title,
+          event:
+            inc.status === "resolved"
+              ? "Resolved incident retained"
+              : inc.status === "unresolved"
+                ? "Unresolved attempt recorded"
+                : "Diagnosis generated",
+          timestamp: inc.updatedAt || inc.createdAt,
+          status: inc.status === "unresolved" ? "info" : "completed",
+          details: `${inc.language} · ${inc.framework}`,
+        });
+      }
+    }
+
+    return collected
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      .slice(0, 8);
+  }, [incidents]);
+
+  const cardMotion = (delay: number) =>
+    shouldReduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 8 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.25, delay },
+        };
 
   return (
     <AppShell
-      eyebrow="ENGINEERING OBSERVATORY"
-      title="DEVRECALL"
+      eyebrow="ENGINEERING COMMAND CENTER"
+      title="Overview"
       subtitle="Every bug leaves a trace. Every fix becomes knowledge."
       actions={
         <>
@@ -117,11 +230,11 @@ export default function EngineeringObservatoryPage() {
             type="button"
             disabled={seedingDemo}
             onClick={() => void handleLoadDemo()}
-            className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 font-mono text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5] disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#72D9C5]" />
             {seedingDemo
-              ? "Seeding..."
+              ? "Seeding Demo…"
               : demoSeeded
                 ? "Refresh Demo Memory"
                 : "Load Demo Memory"}
@@ -129,80 +242,104 @@ export default function EngineeringObservatoryPage() {
           <Link href="/debug">
             <MagneticButton
               type="button"
-              className="inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
+              className="font-display inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
             >
-              Start Investigating
+              Start Investigation
               <ArrowRight className="h-3.5 w-3.5" />
             </MagneticButton>
           </Link>
         </>
       }
     >
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+
       <div className="space-y-6">
-        {/* Ambient Observatory Hero Strip */}
-        <section className="reflective-panel relative overflow-hidden rounded-md px-6 py-7">
+        {/* B. Hero Section */}
+        <section className="reflective-panel relative overflow-hidden rounded-md px-6 py-8">
           <MemoryField variant="ambient" />
-          <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-            <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#72D9C5]">
-                DEVRECALL · PERSISTENT INCIDENT INTELLIGENCE
+          <div className="relative z-10 grid gap-6 lg:grid-cols-12 lg:items-center">
+            <div className="space-y-3 lg:col-span-8">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#72D9C5]">
+                DEVRECALL · PERSISTENT ENGINEERING MEMORY
               </p>
-              <h2 className="type-display text-2xl text-[#F0F5F0] sm:text-3xl">
-                Every bug leaves a trace. Every fix becomes knowledge.
+              <h2 className="type-display text-2xl text-[#F0F5F0] sm:text-4xl">
+                Your team&apos;s debugging intelligence.
               </h2>
-              <p className="text-sm leading-relaxed text-[#89958D]">
-                An intelligent debugging agent that turns every engineering incident into experience for the next one—combining Hindsight memory recall with structured Groq root-cause analysis.
+              <p className="max-w-2xl text-sm leading-relaxed text-[#89958D]">
+                Investigate new errors using what your team has already learned.
+                DevRecall retrieves relevant incidents from Hindsight, warns you
+                away from previously failed fixes, and retains every confirmed
+                resolution.
               </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href="/debug"
+                  className="font-display inline-flex items-center gap-2 rounded bg-[#C5F36B] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
+                >
+                  Start Investigation
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/incidents"
+                  className="inline-flex items-center gap-2 rounded border border-white/[0.12] bg-[#111917]/90 px-4 py-2.5 text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5]"
+                >
+                  <History className="h-3.5 w-3.5 text-[#72D9C5]" />
+                  Browse Historical Incidents
+                </Link>
+              </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-3">
-              <Link
-                href="/debug"
-                className="inline-flex items-center gap-2 rounded bg-[#C5F36B] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
-              >
-                Start Investigating
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/memory"
-                className="inline-flex items-center gap-2 rounded border border-white/[0.12] bg-[#111917]/85 px-4 py-2.5 font-mono text-xs font-medium text-[#72D9C5] transition hover:border-[#72D9C5]/50"
-              >
-                Open Neural Pond
-              </Link>
+            {/* Subtle Focal Visual: Accumulated Knowledge Signal */}
+            <div className="rounded-md border border-[#72D9C5]/25 bg-[#080D0C]/85 p-4 backdrop-blur-sm lg:col-span-4">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#72D9C5]">
+                  Knowledge Loop Telemetry
+                </span>
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    memoryVault?.status === "connected"
+                      ? "bg-[#72D9C5]"
+                      : "bg-[#FF735F]"
+                  }`}
+                />
+              </div>
+              <ol className="mt-3 space-y-2 font-mono text-[11px]">
+                <li className="flex items-center justify-between text-[#89958D]">
+                  <span>01. Recall prior incidents</span>
+                  <span className="text-[#72D9C5]">
+                    {memoryLoading
+                      ? "…"
+                      : memoryVault?.status === "connected"
+                        ? `${memoryVault.totalAvailable} indexed`
+                        : "Offline"}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between text-[#89958D]">
+                  <span>02. Flag failed approaches</span>
+                  <span className="text-[#FF735F]">
+                    {hydrated ? `${knownTraps.length} known traps` : "…"}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between text-[#89958D]">
+                  <span>03. Retain confirmed fixes</span>
+                  <span className="text-[#C5F36B]">
+                    {hydrated ? `${analytics.resolved} verified` : "…"}
+                  </span>
+                </li>
+              </ol>
             </div>
           </div>
         </section>
-
-        {/* Demo seed notice / feedback */}
-        {seedFeedback && (
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded border px-4 py-2.5 text-sm ${
-              seedFeedback.ok
-                ? "border-[#72D9C5]/35 bg-[#72D9C5]/10 text-[#72D9C5]"
-                : "border-[#FF735F]/40 bg-[#FF735F]/10 text-[#FF998A]"
-            }`}
-          >
-            <span>{seedFeedback.message}</span>
-            {seedFeedback.ok && (
-              <Link
-                href="/debug?sample=prisma"
-                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C5F36B] underline"
-              >
-                Test Prisma follow-up in Forensic Lab
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            )}
-          </div>
-        )}
 
         {hydrated && analytics.demoCount > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#72D9C5]/30 bg-[#72D9C5]/[0.06] px-4 py-2 text-xs text-[#72D9C5]">
             <div className="flex items-center gap-2">
               <DemoBadge />
               <span>
-                Showing {analytics.demoCount} labeled synthetic demo{" "}
-                {analytics.demoCount === 1 ? "incident" : "incidents"} alongside
-                live workbench sessions.
+                Includes {analytics.demoCount} labeled synthetic demo{" "}
+                {analytics.demoCount === 1 ? "incident" : "incidents"} for live
+                walkthroughs.
               </span>
             </div>
             <Link
@@ -214,12 +351,15 @@ export default function EngineeringObservatoryPage() {
           </div>
         )}
 
-        {/* KPI Cards */}
+        {/* C. Intelligence Metrics */}
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
+          <motion.div
+            {...cardMotion(0.02)}
+            className="reflective-panel reflective-panel-hover rounded-md p-4"
+          >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
-                Total Investigations
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
+                Total Incidents
               </span>
               <Activity className="h-4 w-4 text-[#89958D]" />
             </div>
@@ -228,14 +368,17 @@ export default function EngineeringObservatoryPage() {
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
               {hydrated
-                ? `${analytics.open} open awaiting verification`
-                : "Loading local history..."}
+                ? `${analytics.open} open awaiting feedback`
+                : "Loading session records…"}
             </p>
-          </div>
+          </motion.div>
 
-          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
+          <motion.div
+            {...cardMotion(0.06)}
+            className="reflective-panel reflective-panel-hover rounded-md p-4"
+          >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
                 Resolved Incidents
               </span>
               <CheckCircle2 className="h-4 w-4 text-[#C5F36B]" />
@@ -245,29 +388,17 @@ export default function EngineeringObservatoryPage() {
             </p>
             <p className="mt-1 text-xs text-[#89958D]">
               {analytics.resolutionRate !== null
-                ? `${analytics.resolutionRate}% confirmed resolution rate`
-                : "No decided incidents yet"}
+                ? `${analytics.resolutionRate}% verified resolution rate`
+                : "Awaiting confirmed outcomes"}
             </p>
-          </div>
+          </motion.div>
 
-          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
+          <motion.div
+            {...cardMotion(0.1)}
+            className="rounded-md border border-[#72D9C5]/30 bg-[#111917] p-4"
+          >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
-                Unresolved Incidents
-              </span>
-              <XCircle className="h-4 w-4 text-[#FF735F]" />
-            </div>
-            <p className="type-stat mt-2 text-2xl text-[#FF735F]">
-              {hydrated ? analytics.unresolved : "—"}
-            </p>
-            <p className="mt-1 text-xs text-[#89958D]">
-              Retained as negative evidence
-            </p>
-          </div>
-
-          <div className="rounded-md border border-[#72D9C5]/30 bg-[#111917] p-4">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#72D9C5]">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#72D9C5]">
                 Memories Retained
               </span>
               <Database className="h-4 w-4 text-[#72D9C5]" />
@@ -277,320 +408,449 @@ export default function EngineeringObservatoryPage() {
             </p>
             <p className="mt-1 truncate font-mono text-[11px] text-[#89958D]">
               {memoryVault?.status === "connected"
-                ? `bank: ${memoryVault.bankId}`
-                : memoryVault?.errorMessage || "Hindsight disconnected"}
+                ? `Hindsight bank: ${memoryVault.bankId}`
+                : memoryVault?.errorMessage || "Hindsight connection unavailable"}
             </p>
+          </motion.div>
+
+          <motion.div
+            {...cardMotion(0.14)}
+            className="reflective-panel reflective-panel-hover rounded-md p-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
+                Failed Fixes Avoided
+              </span>
+              <ShieldAlert className="h-4 w-4 text-[#FF735F]" />
+            </div>
+            <p className="type-stat mt-2 text-2xl text-[#FF735F]">
+              {hydrated ? failedFixesAvoidedCount : "—"}
+            </p>
+            <p className="mt-1 text-xs text-[#89958D]">
+              {failedFixesAvoidedCount > 0
+                ? "Known unsuccessful paths indexed"
+                : "No failed attempts recorded yet"}
+            </p>
+          </motion.div>
+        </section>
+
+        {/* D. Memory Advantage — Side-by-Side Comparison */}
+        <section className="reflective-panel overflow-hidden rounded-md">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.09] bg-[#0B1210] px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <GitCompare className="h-4 w-4 text-[#C5F36B]" />
+              <div>
+                <h2 className="type-section-title text-sm text-[#F0F5F0]">
+                  Memory Advantage · Stateless LLM vs. DevRecall
+                </h2>
+                <p className="text-xs text-[#89958D]">
+                  Real side-by-side comparison from your Debugging Lab investigations
+                </p>
+              </div>
+            </div>
+
+            {comparedIncidents.length > 1 && activeComparedIncident && (
+              <select
+                aria-label="Select compared incident"
+                value={activeComparedIncident.id}
+                onChange={(e) => setSelectedComparedId(e.target.value)}
+                className="rounded border border-white/[0.12] bg-[#080D0C] px-2.5 py-1 font-mono text-xs text-[#F0F5F0]"
+              >
+                {comparedIncidents.map((inc) => (
+                  <option key={inc.id} value={inc.id}>
+                    {inc.id} · {inc.title.slice(0, 38)}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
+
+          {activeComparedIncident && activeComparedIncident.baselineComparison ? (
+            <div className="space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded border border-white/[0.1] bg-[#080D0C] px-2 py-0.5 font-mono text-[#72D9C5]">
+                    {activeComparedIncident.id}
+                  </span>
+                  <span className="font-medium text-[#F0F5F0]">
+                    {activeComparedIncident.title}
+                  </span>
+                </div>
+                <Link
+                  href={`/incidents?id=${encodeURIComponent(
+                    activeComparedIncident.id
+                  )}`}
+                  className="font-mono text-[11px] text-[#C5F36B] hover:underline"
+                >
+                  Inspect Full Report →
+                </Link>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* LEFT: WITHOUT DEVRECALL MEMORY */}
+                <div className="rounded border border-white/[0.08] bg-[#080D0C] p-4">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+                    <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#89958D]">
+                      <Cpu className="h-3.5 w-3.5" />
+                      Without DevRecall Memory
+                    </span>
+                    <span className="rounded border border-white/[0.1] bg-[#111917] px-2 py-0.5 font-mono text-[10px] text-[#89958D]">
+                      Generic Diagnosis
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5 text-xs">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#5F6B64]">
+                        Root Cause (Stateless)
+                      </p>
+                      <p className="mt-1 leading-relaxed text-[#89958D]">
+                        {activeComparedIncident.baselineComparison.diagnosis.rootCause}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#5F6B64]">
+                        Suggested Fix
+                      </p>
+                      <p className="mt-1 font-medium text-[#D0DBD3]">
+                        {activeComparedIncident.baselineComparison.diagnosis
+                          .solutions[0]?.title || "—"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* RIGHT: WITH DEVRECALL MEMORY */}
+                <div className="rounded border border-[#72D9C5]/35 bg-[#080D0C] p-4">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+                    <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#72D9C5]">
+                      <Database className="h-3.5 w-3.5" />
+                      With DevRecall Memory
+                    </span>
+                    <span className="rounded border border-[#C5F36B]/35 bg-[#C5F36B]/10 px-2 py-0.5 font-mono text-[10px] text-[#C5F36B]">
+                      Memory-Aware Diagnosis ·{" "}
+                      {activeComparedIncident.memoryEvidence.count} recalled
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5 text-xs">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#72D9C5]">
+                        Historical Context Applied
+                      </p>
+                      <p className="mt-1 leading-relaxed text-[#F0F5F0]">
+                        {activeComparedIncident.diagnosis.memoryInfluence}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#C5F36B]">
+                        Memory-Informed Fix
+                      </p>
+                      <p className="mt-1 font-medium text-[#C5F36B]">
+                        {activeComparedIncident.diagnosis.solutions[0]?.title ||
+                          "—"}
+                      </p>
+                    </div>
+                    {activeComparedIncident.diagnosis
+                      .previousFailedApproachesWarning && (
+                      <p className="rounded border border-[#FF735F]/35 bg-[#FF735F]/10 px-2.5 py-1.5 text-[11px] text-[#FF998A]">
+                        Known trap avoided:{" "}
+                        {
+                          activeComparedIncident.diagnosis
+                            .previousFailedApproachesWarning
+                        }
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 p-5 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-1.5 lg:col-span-8">
+                <p className="text-sm font-medium text-[#F0F5F0]">
+                  No baseline vs. memory-aware comparison recorded yet
+                </p>
+                <p className="text-xs leading-relaxed text-[#89958D]">
+                  DevRecall never fabricates comparison results. Run an
+                  investigation in Debugging Lab with{" "}
+                  <strong className="text-[#F0F5F0]">
+                    Compare Baseline AI vs Memory-Aware DevRecall
+                  </strong>{" "}
+                  enabled (or click Load Demo Memory and submit the sample Prisma
+                  error) to populate this live comparison.
+                </p>
+              </div>
+              <div className="flex lg:col-span-4 lg:justify-end">
+                <Link
+                  href="/debug?sample=prisma"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#C5F36B]/40 bg-[#C5F36B]/10 px-3.5 py-2 font-mono text-xs font-semibold text-[#C5F36B] transition hover:bg-[#C5F36B] hover:text-[#080D0C]"
+                >
+                  Run Real Comparison
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Interactive Incident Memory Field */}
         <MemoryField variant="interactive" incidents={incidents} />
 
-        {/* Recurring Pattern Detection Callout */}
-        {hydrated && extendedAnalytics.recurringPatterns.length > 0 && (
-          <section className="rounded-md border border-[#FF735F]/35 bg-[#111917] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] pb-2.5">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#FF735F]">
-                Recurring Pattern Detected ({extendedAnalytics.recurringPatterns.length})
-              </span>
-              <Link
-                href="/insights"
-                className="font-mono text-[11px] text-[#72D9C5] hover:underline"
-              >
-                Inspect Patterns →
-              </Link>
-            </div>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              {extendedAnalytics.recurringPatterns.slice(0, 2).map((pat) => (
-                <div
-                  key={pat.id}
-                  className="rounded border border-white/[0.08] bg-[#080D0C] p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#F0F5F0]">
-                      {pat.occurrences} incidents involved {pat.category}
-                    </span>
-                    <span className="rounded border border-white/[0.1] bg-[#19221F] px-1.5 py-0.5 font-mono text-[10px] text-[#89958D]">
-                      {pat.languages.join(", ")}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[#89958D]">
-                    <span className="font-semibold text-[#F0F5F0]">
-                      Common root cause:
-                    </span>{" "}
-                    {pat.commonRootCause}
-                  </p>
-                  <p className="mt-1 text-[#C5F36B]">
-                    <span className="font-semibold">Preventive action:</span>{" "}
-                    {pat.suggestedPreventiveAction}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Recent Activity + Debugging Trends + Memory Intelligence */}
-        <section className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            {/* Recent Incidents */}
-            <div className="reflective-panel rounded-md">
-              <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
-                <div className="flex items-center gap-2">
-                  <FileWarning className="h-4 w-4 text-[#89958D]" />
-                  <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
-                    Recent Activity
-                  </h2>
-                </div>
-                <Link
-                  href="/incidents"
-                  className="font-mono text-[11px] text-[#72D9C5] hover:underline"
-                >
-                  Archive ({incidents.length}) →
-                </Link>
+        {/* F. Known Traps — Fixes That Failed Before */}
+        <section className="rounded-md border border-[#FF735F]/35 bg-[#111917]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] bg-[#16100F] px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <AlertOctagon className="h-4 w-4 text-[#FF735F]" />
+              <div>
+                <h2 className="type-section-title text-sm text-[#FF998A]">
+                  Known Traps — Fixes That Failed Before
+                </h2>
+                <p className="text-xs text-[#89958D]">
+                  Approaches explicitly marked Not Resolved so engineers avoid repeating dead ends
+                </p>
               </div>
-
-              {hydrated && recentIncidents.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/[0.09] bg-[#080D0C] font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
-                      <tr>
-                        <th className="px-4 py-2.5">ID</th>
-                        <th className="px-4 py-2.5">Error Signature</th>
-                        <th className="px-4 py-2.5">Stack</th>
-                        <th className="px-4 py-2.5">Severity</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5">Date</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.07]">
-                      {recentIncidents.map((inc) => (
-                        <tr
-                          key={inc.id}
-                          className="transition hover:bg-[#19221F]/60"
-                        >
-                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#72D9C5]">
-                            <Link
-                              href={`/incidents?id=${encodeURIComponent(inc.id)}`}
-                              className="hover:underline"
-                            >
-                              {inc.id}
-                            </Link>
-                          </td>
-                          <td className="max-w-[220px] px-4 py-2.5">
-                            <Link
-                              href={`/incidents?id=${encodeURIComponent(inc.id)}`}
-                              className="line-clamp-1 font-medium text-[#F0F5F0] hover:underline"
-                            >
-                              {inc.title}
-                            </Link>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-[#89958D]">
-                            {inc.language}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5">
-                            <SeverityBadge severity={inc.severity} />
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5">
-                            <StatusBadge status={inc.status} />
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#89958D]">
-                            {inc.createdAt.slice(0, 10)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="p-8 text-center">
-                  <p className="text-sm font-medium text-[#F0F5F0]">
-                    No incidents investigated yet
-                  </p>
-                  <p className="mt-1 text-xs text-[#89958D]">
-                    Launch Forensic Lab to analyze an error and begin retaining debugging memory.
-                  </p>
-                </div>
-              )}
             </div>
-
-            {/* Debugging Trends (single clean chart) */}
-            <div className="reflective-panel rounded-md p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
-                    Debugging Trends
-                  </h2>
-                  <p className="text-xs text-[#89958D]">
-                    Recorded investigations vs confirmed resolutions over time
-                  </p>
-                </div>
-                <Link
-                  href="/insights"
-                  className="font-mono text-[11px] text-[#72D9C5] hover:underline"
-                >
-                  Full Telemetry →
-                </Link>
-              </div>
-
-              {hydrated && analytics.byDate.length > 0 ? (
-                <div className="h-44 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={analytics.byDate}>
-                      <CartesianGrid
-                        stroke="rgba(255,255,255,0.06)"
-                        strokeDasharray="3 3"
-                      />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 11, fill: "#89958D" }}
-                        stroke="rgba(255,255,255,0.09)"
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tick={{ fontSize: 11, fill: "#89958D" }}
-                        stroke="rgba(255,255,255,0.09)"
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#111917",
-                          border: "1px solid rgba(255,255,255,0.12)",
-                          borderRadius: "4px",
-                          color: "#F0F5F0",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="total"
-                        name="Investigations"
-                        stroke="#72D9C5"
-                        fill="#72D9C5"
-                        fillOpacity={0.18}
-                        strokeWidth={2}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="resolved"
-                        name="Resolved"
-                        stroke="#C5F36B"
-                        fill="#C5F36B"
-                        fillOpacity={0.22}
-                        strokeWidth={2}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <div className="flex h-44 items-center justify-center rounded border border-dashed border-white/[0.1] bg-[#080D0C] text-xs text-[#89958D]">
-                  No timeline data recorded yet.
-                </div>
-              )}
-            </div>
+            <span className="rounded border border-[#FF735F]/35 bg-[#FF735F]/10 px-2 py-0.5 font-mono text-[10px] uppercase text-[#FF735F]">
+              {knownTraps.length} Recorded
+            </span>
           </div>
 
-          {/* Memory Activity & Intelligence */}
+          {hydrated && knownTraps.length > 0 ? (
+            <div className="divide-y divide-white/[0.08]">
+              {knownTraps.slice(0, 4).map((trap) => {
+                const failedFix =
+                  trap.diagnosis?.solutions?.[0]?.title ||
+                  "Initial AI recommendation";
+                return (
+                  <div
+                    key={trap.id}
+                    className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center"
+                  >
+                    <div className="space-y-1 md:col-span-5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#FF735F]">
+                        Attempted Fix Failed
+                      </p>
+                      <p className="text-sm font-medium text-[#FF998A] line-through decoration-[#FF735F]/70">
+                        {failedFix}
+                      </p>
+                      <p className="text-xs text-[#89958D]">
+                        {trap.title}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1 md:col-span-4 text-xs">
+                      <p className="font-mono text-[11px] text-[#F0F5F0]">
+                        {trap.language} · {trap.framework} · {trap.environment}
+                      </p>
+                      <p className="text-[#89958D]">
+                        {trap.feedback?.developerNotes ||
+                          trap.feedback?.additionalError ||
+                          trap.diagnosis?.rootCause}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-3 md:justify-end">
+                      <span className="font-mono text-[11px] text-[#89958D]">
+                        {trap.updatedAt.slice(0, 10)}
+                      </span>
+                      <Link
+                        href={`/incidents?id=${encodeURIComponent(trap.id)}`}
+                        className="rounded border border-[#FF735F]/35 bg-[#FF735F]/10 px-2.5 py-1 font-mono text-[11px] text-[#FF735F] hover:bg-[#FF735F]/20"
+                      >
+                        {trap.id} →
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="p-6 text-xs text-[#89958D]">
+              No unsuccessful fixes have been recorded yet. When a developer marks an investigation{" "}
+              <strong className="text-[#F0F5F0]">Not Resolved</strong>, it appears here as a known trap.
+            </div>
+          )}
+        </section>
+
+        {/* E. Recent Investigations & G. Memory Activity Timeline */}
+        <section className="grid gap-4 lg:grid-cols-12">
+          {/* Recent Investigations */}
+          <div className="reflective-panel rounded-md lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <FileWarning className="h-4 w-4 text-[#89958D]" />
+                <h2 className="type-section-title text-sm text-[#F0F5F0]">
+                  Recent Investigations
+                </h2>
+              </div>
+              <Link
+                href="/incidents"
+                className="font-mono text-[11px] text-[#72D9C5] hover:underline"
+              >
+                Full Incident History ({incidents.length}) →
+              </Link>
+            </div>
+
+            {/* Search & Status Filters */}
+            <div className="flex flex-col gap-2 border-b border-white/[0.08] bg-[#0B1210] px-4 py-2.5 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#89958D]" />
+                <input
+                  type="text"
+                  value={recentSearch}
+                  onChange={(e) => setRecentSearch(e.target.value)}
+                  placeholder="Filter recent investigations…"
+                  className="w-full rounded border border-white/[0.09] bg-[#080D0C] py-1 pl-8 pr-2 text-xs text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#72D9C5] focus:outline-none"
+                />
+              </div>
+              <select
+                aria-label="Filter recent status"
+                value={recentStatus}
+                onChange={(e) => setRecentStatus(e.target.value)}
+                className="rounded border border-white/[0.09] bg-[#080D0C] px-2.5 py-1 text-xs text-[#F0F5F0]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="open">Open</option>
+                <option value="resolved">Resolved</option>
+                <option value="unresolved">Unresolved</option>
+              </select>
+            </div>
+
+            {hydrated && filteredRecent.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/[0.09] bg-[#080D0C] font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                    <tr>
+                      <th className="px-4 py-2.5">ID</th>
+                      <th className="px-4 py-2.5">Incident</th>
+                      <th className="px-4 py-2.5">Technology</th>
+                      <th className="px-4 py-2.5">Status</th>
+                      <th className="px-4 py-2.5">Memory</th>
+                      <th className="px-4 py-2.5">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.07]">
+                    {filteredRecent.map((inc) => (
+                      <tr
+                        key={inc.id}
+                        className="transition hover:bg-[#19221F]/60"
+                      >
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#72D9C5]">
+                          <Link
+                            href={`/incidents?id=${encodeURIComponent(inc.id)}`}
+                            className="hover:underline"
+                          >
+                            {inc.id}
+                          </Link>
+                        </td>
+                        <td className="max-w-[210px] px-4 py-2.5">
+                          <Link
+                            href={`/incidents?id=${encodeURIComponent(inc.id)}`}
+                            className="line-clamp-1 font-medium text-[#F0F5F0] hover:underline"
+                          >
+                            {inc.title}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-[#89958D]">
+                          {inc.language}
+                          {inc.framework && inc.framework !== "None / Vanilla"
+                            ? ` · ${inc.framework}`
+                            : ""}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5">
+                          <StatusBadge status={inc.status} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px]">
+                          {inc.memoryEvidence?.status ===
+                          "connected_with_matches" ? (
+                            <span className="text-[#72D9C5]">
+                              {inc.memoryEvidence.count} recalled
+                            </span>
+                          ) : (
+                            <span className="text-[#5F6B64]">Fresh</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#89958D]">
+                          {inc.createdAt.slice(0, 10)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-8 text-center">
+                <p className="text-sm font-medium text-[#F0F5F0]">
+                  {incidents.length === 0
+                    ? "No investigations recorded yet"
+                    : "No matching recent investigations"}
+                </p>
+                <p className="mt-1 text-xs text-[#89958D]">
+                  Start a new debugging session to analyze an error and populate activity.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* G. Memory Activity Timeline */}
           <div className="reflective-panel rounded-md lg:col-span-5">
             <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-[#72D9C5]" />
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
-                  Memory Activity
+                <Clock className="h-4 w-4 text-[#72D9C5]" />
+                <h2 className="type-section-title text-sm text-[#F0F5F0]">
+                  Memory Activity Timeline
                 </h2>
               </div>
               <Link
                 href="/memory"
                 className="font-mono text-[11px] text-[#72D9C5] hover:underline"
               >
-                Neural Pond →
+                Memory Vault →
               </Link>
             </div>
 
-            <div className="divide-y divide-white/[0.08]">
-              <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
-                  Most Frequent Errors
-                </p>
-                {analytics.frequentErrors.length > 0 ? (
-                  <ul className="mt-2 space-y-2">
-                    {analytics.frequentErrors.slice(0, 3).map((err, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center justify-between gap-2 rounded border border-white/[0.07] bg-[#080D0C] p-2.5 text-xs"
-                      >
-                        <span className="line-clamp-1 font-medium text-[#F0F5F0]">
-                          {err.title}
-                        </span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#72D9C5]">
-                          {err.language} · {err.count}x
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1.5 text-xs text-[#5F6B64]">
-                    No repeated errors recorded yet.
-                  </p>
-                )}
-              </div>
-
-              <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
-                  Confirmed Solutions
-                </p>
-                {analytics.confirmedSolutions.length > 0 ? (
-                  <ul className="mt-2 space-y-2">
-                    {analytics.confirmedSolutions.slice(0, 3).map((sol) => (
-                      <li
-                        key={sol.incidentId}
-                        className="rounded border border-[#C5F36B]/25 bg-[#C5F36B]/[0.05] p-2.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="line-clamp-1 font-medium text-[#F0F5F0]">
-                            {sol.solution}
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-[#C5F36B]">
-                            {sol.language}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[#89958D]">
-                          {sol.title}
+            <div className="p-5">
+              {hydrated && recentActivityEvents.length > 0 ? (
+                <ol className="relative ml-2 space-y-3.5 border-l border-white/[0.12] pl-5">
+                  {recentActivityEvents.map((evt) => (
+                    <li key={evt.id} className="relative">
+                      <span
+                        className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full border border-[#080D0C] ${
+                          evt.status === "completed"
+                            ? "bg-[#C5F36B]"
+                            : evt.status === "failed"
+                              ? "bg-[#FF735F]"
+                              : "bg-[#72D9C5]"
+                        }`}
+                      />
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-xs font-medium text-[#F0F5F0]">
+                          {evt.event}
                         </p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1.5 text-xs text-[#5F6B64]">
-                    Confirm an incident as Resolved to capture proven solutions.
-                  </p>
-                )}
-              </div>
-
-              <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
-                  Recent Hindsight Memories
+                        <span className="shrink-0 font-mono text-[10px] text-[#89958D]">
+                          {evt.timestamp.slice(11, 19)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 font-mono text-[11px] text-[#72D9C5]">
+                        <Link
+                          href={`/incidents?id=${encodeURIComponent(
+                            evt.incidentId
+                          )}`}
+                          className="hover:underline"
+                        >
+                          {evt.incidentId}
+                        </Link>
+                        {evt.details ? ` · ${evt.details}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-xs text-[#89958D]">
+                  Real memory recall, diagnosis, and retention events will appear here as you investigate incidents.
                 </p>
-                {memoryVault?.status === "connected" &&
-                memoryVault.memories.length > 0 ? (
-                  <ul className="mt-2 space-y-2">
-                    {memoryVault.memories.slice(0, 3).map((m) => (
-                      <li
-                        key={m.id}
-                        className="rounded border border-white/[0.07] bg-[#080D0C] p-2.5 font-mono text-[11px] leading-relaxed text-[#D0DBD3]"
-                      >
-                        <p className="line-clamp-2">{m.text}</p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1.5 text-xs text-[#5F6B64]">
-                    {memoryVault?.status === "connected"
-                      ? "Bank is connected and empty."
-                      : memoryVault?.errorMessage ||
-                        "Connect Hindsight in .env.local to view live stored memories."}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </section>

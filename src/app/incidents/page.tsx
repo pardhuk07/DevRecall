@@ -33,10 +33,20 @@ function InvestigationArchiveContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [languageFilter, setLanguageFilter] = useState<string>("all");
+  const [frameworkFilter, setFrameworkFilter] = useState<string>("all");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
+  const [dateFilter, setDateFilter] = useState<"all" | "24h" | "7d">("all");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [selectedIncident, setSelectedIncident] =
     useState<IncidentRecord | null>(null);
+
+  const availableFrameworks = useMemo(() => {
+    const set = new Set<string>();
+    for (const inc of incidents) {
+      if (inc.framework) set.add(inc.framework);
+    }
+    return Array.from(set).sort();
+  }, [incidents]);
 
   useEffect(() => {
     const idParam = searchParams.get("id");
@@ -48,13 +58,22 @@ function InvestigationArchiveContent() {
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const nowMs = Date.now();
     return incidents
       .filter((inc) => {
         if (statusFilter !== "all" && inc.status !== statusFilter) return false;
         if (languageFilter !== "all" && inc.language !== languageFilter)
           return false;
+        if (frameworkFilter !== "all" && inc.framework !== frameworkFilter)
+          return false;
         if (severityFilter !== "all" && inc.severity !== severityFilter)
           return false;
+        if (dateFilter !== "all") {
+          const ageMs = nowMs - new Date(inc.createdAt).getTime();
+          const maxMs =
+            dateFilter === "24h" ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+          if (Number.isFinite(ageMs) && ageMs > maxMs) return false;
+        }
         if (q) {
           const hay = [
             inc.id,
@@ -79,7 +98,9 @@ function InvestigationArchiveContent() {
     searchQuery,
     statusFilter,
     languageFilter,
+    frameworkFilter,
     severityFilter,
+    dateFilter,
     sortOrder,
   ]);
 
@@ -127,13 +148,13 @@ function InvestigationArchiveContent() {
 
         {/* Filter Bar */}
         <section className="reflective-panel grid gap-3 rounded-md p-4 md:grid-cols-12">
-          <div className="relative md:col-span-5">
+          <div className="relative md:col-span-3">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#89958D]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search ID, error title, root cause, framework..."
+              placeholder="Search ID, title, root cause..."
               className="w-full rounded border border-white/[0.1] bg-[#080D0C] py-1.5 pl-9 pr-3 text-sm text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#72D9C5] focus:outline-none"
             />
           </div>
@@ -170,16 +191,47 @@ function InvestigationArchiveContent() {
 
           <div className="md:col-span-2">
             <select
+              aria-label="Filter by framework"
+              value={frameworkFilter}
+              onChange={(e) => setFrameworkFilter(e.target.value)}
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2.5 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
+            >
+              <option value="all">All Frameworks</option>
+              {availableFrameworks.map((fw) => (
+                <option key={fw} value={fw}>
+                  {fw}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-1">
+            <select
               aria-label="Filter by severity"
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value)}
-              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2.5 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
             >
-              <option value="all">All Severities</option>
+              <option value="all">Severity</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-1">
+            <select
+              aria-label="Filter by date"
+              value={dateFilter}
+              onChange={(e) =>
+                setDateFilter(e.target.value as "all" | "24h" | "7d")
+              }
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
+            >
+              <option value="all">All Time</option>
+              <option value="24h">24h</option>
+              <option value="7d">7 Days</option>
             </select>
           </div>
 
@@ -209,10 +261,10 @@ function InvestigationArchiveContent() {
                   <tr>
                     <th className="px-4 py-3">Incident ID</th>
                     <th className="px-4 py-3">Error Title & Root Cause</th>
-                    <th className="px-4 py-3">Language</th>
-                    <th className="px-4 py-3">Framework</th>
+                    <th className="px-4 py-3">Technology</th>
                     <th className="px-4 py-3">Severity</th>
                     <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Evidence</th>
                     <th className="px-4 py-3">Date</th>
                   </tr>
                 </thead>
@@ -237,17 +289,27 @@ function InvestigationArchiveContent() {
                           {inc.diagnosis?.rootCause}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-[#F0F5F0]">
-                        {inc.language}
-                      </td>
                       <td className="whitespace-nowrap px-4 py-3 text-[#89958D]">
-                        {inc.framework || "—"}
+                        <span className="text-[#F0F5F0]">{inc.language}</span>
+                        {inc.framework && inc.framework !== "None / Vanilla"
+                          ? ` · ${inc.framework}`
+                          : ""}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <SeverityBadge severity={inc.severity} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge status={inc.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px]">
+                        {inc.memoryEvidence?.status ===
+                        "connected_with_matches" ? (
+                          <span className="text-[#72D9C5]">
+                            {inc.memoryEvidence.count} recalled
+                          </span>
+                        ) : (
+                          <span className="text-[#5F6B64]">Fresh</span>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#89958D]">
                         {inc.createdAt.slice(0, 10)}
@@ -315,6 +377,30 @@ function InvestigationArchiveContent() {
                 </div>
 
                 <div className="space-y-5 p-5">
+                  {/* Persistence Scope Clarification */}
+                  <div className="grid gap-3 rounded border border-white/[0.08] bg-[#111917] p-3.5 text-xs sm:grid-cols-2">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                        Local Incident Record
+                      </p>
+                      <p className="mt-0.5 text-[#F0F5F0]">
+                        Stored in browser <code className="font-mono text-[#72D9C5]">localStorage</code>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                        Hindsight Persistent Memory
+                      </p>
+                      <p className="mt-0.5 font-mono text-[#F0F5F0]">
+                        {selectedIncident.feedback?.retainedToHindsight
+                          ? "Retained in Hindsight bank"
+                          : selectedIncident.feedback
+                            ? "Retention failed (local only)"
+                            : "Awaiting developer feedback"}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="reflective-panel rounded-md p-4">
                     <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
                       Submitted Error Trace ({selectedIncident.language} ·{" "}

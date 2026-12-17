@@ -175,6 +175,7 @@ export interface IncidentRecord {
   status: IncidentStatus;
   diagnosis: DiagnosisResult;
   memoryEvidence: MemoryEvidencePayload;
+  baselineComparison?: DebugAnalysisResponse["baselineComparison"];
   timeline?: DebuggingTimelineEvent[];
   feedback?: IncidentFeedback;
   isDemo?: boolean;

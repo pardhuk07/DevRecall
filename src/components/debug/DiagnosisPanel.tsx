@@ -3,6 +3,7 @@
 import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangle,
   CheckCircle2,
   HelpCircle,
   Microscope,
@@ -25,7 +26,7 @@ function OriginBadge({ origin }: { origin: EvidenceOrigin }) {
   if (origin === "observed_fact") {
     return (
       <span className="rounded border border-white/[0.14] bg-[#19221F] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#F0F5F0]">
-        Current Error Fact
+        Observed Error Fact
       </span>
     );
   }
@@ -55,9 +56,8 @@ export function DiagnosisPanel({
     Math.max(0, Math.min(1, diagnosis.confidence)) * 100
   );
 
-  const codeExamples = diagnosis.solutions.filter(
-    (s) => s.code && s.code.trim().length > 0
-  );
+  const primarySolution = diagnosis.solutions[0];
+  const secondarySolutions = diagnosis.solutions.slice(1);
 
   return (
     <motion.div
@@ -66,7 +66,7 @@ export function DiagnosisPanel({
       transition={{ duration: 0.28 }}
       className="reflective-panel divide-y divide-white/[0.09] rounded-md"
     >
-      {/* Header Bar */}
+      {/* Header + Confidence Assessment */}
       <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -89,11 +89,13 @@ export function DiagnosisPanel({
 
         <div
           title="Heuristic AI estimate, not a statistically calibrated probability"
-          className="min-w-[175px] rounded border border-white/[0.09] bg-[#080D0C] px-3 py-2"
+          className="min-w-[195px] rounded border border-white/[0.09] bg-[#080D0C] px-3 py-2"
         >
           <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
-            <span>AI Confidence (Est.)</span>
-            <span className="font-semibold text-[#F0F5F0]">{confidencePct}%</span>
+            <span>Confidence Assessment</span>
+            <span className="font-semibold text-[#F0F5F0]">
+              {confidencePct}% (est.)
+            </span>
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#19221F]">
             <div
@@ -127,10 +129,87 @@ export function DiagnosisPanel({
         </div>
       )}
 
-      {/* 01. Error Signature */}
+      {/* Primary Visual Focus: Recommended Solution & Step-by-Step Fix */}
+      {primarySolution && (
+        <div className="border-l-2 border-l-[#C5F36B] bg-[#C5F36B]/[0.03] p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wrench className="h-4 w-4 text-[#C5F36B]" />
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5F36B]">
+                Recommended Solution & Step-by-Step Fix
+              </p>
+            </div>
+            <span className="rounded border border-[#C5F36B]/35 bg-[#C5F36B]/10 px-2 py-0.5 font-mono text-[10px] text-[#C5F36B]">
+              PRIMARY ACTION
+            </span>
+          </div>
+
+          <h3 className="font-display text-base font-semibold text-[#F0F5F0]">
+            {primarySolution.title}
+          </h3>
+
+          <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-sm text-[#F0F5F0]">
+            {primarySolution.steps.map((step, stepIdx) => (
+              <li key={stepIdx} className="leading-relaxed">
+                {step}
+              </li>
+            ))}
+          </ol>
+
+          {primarySolution.code && primarySolution.code.trim().length > 0 && (
+            <div className="mt-3.5">
+              <CodePanel
+                code={primarySolution.code}
+                label={primarySolution.title}
+              />
+            </div>
+          )}
+
+          <div className="mt-3.5 rounded border border-white/[0.08] bg-[#080D0C] p-3 text-xs leading-relaxed text-[#D0DBD3]">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#72D9C5]">
+              Why This Fix Should Work:{" "}
+            </span>
+            {primarySolution.explanation}
+          </div>
+
+          {secondarySolutions.length > 0 && (
+            <div className="mt-4 space-y-3 border-t border-white/[0.08] pt-4">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                Alternative Approaches
+              </p>
+              {secondarySolutions.map((sol, idx) => (
+                <div
+                  key={idx}
+                  className="rounded border border-white/[0.08] bg-[#080D0C] p-3.5"
+                >
+                  <h4 className="text-sm font-semibold text-[#F0F5F0]">
+                    Option {idx + 2}: {sol.title}
+                  </h4>
+                  <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-[#D0DBD3]">
+                    {sol.steps.map((s, si) => (
+                      <li key={si}>{s}</li>
+                    ))}
+                  </ol>
+                  {sol.code && sol.code.trim().length > 0 && (
+                    <div className="mt-2.5">
+                      <CodePanel code={sol.code} label={sol.title} />
+                    </div>
+                  )}
+                  <p className="mt-2 text-[11px] text-[#89958D]">
+                    <span className="font-semibold text-[#F0F5F0]">Why: </span>
+                    {sol.explanation}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Executive Summary */}
       <div className="p-5">
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#72D9C5]">
-          01. Error Signature
+          Executive Summary
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[#F0F5F0]">
           {diagnosis.summary}
@@ -153,10 +232,10 @@ export function DiagnosisPanel({
         )}
       </div>
 
-      {/* 02. Root Cause + Root Cause Evidence Engine */}
+      {/* Likely Root Cause + Root Cause Evidence Engine */}
       <div className="p-5">
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FF735F]">
-          02. Root Cause
+          Likely Root Cause
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[#F0F5F0]">
           {diagnosis.rootCause}
@@ -167,10 +246,7 @@ export function DiagnosisPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                 <Microscope className="h-3.5 w-3.5 text-[#72D9C5]" />
-                Root Cause Evidence Breakdown
-              </span>
-              <span className="font-mono text-[10px] text-[#5F6B64]">
-                Facts vs. Historical Observations vs. AI Hypotheses
+                Candidate Causes (Observed Facts vs. Historical Info vs. AI Hypotheses)
               </span>
             </div>
 
@@ -260,11 +336,11 @@ export function DiagnosisPanel({
         )}
       </div>
 
-      {/* 03. Memory Evidence Summary */}
-      <div className="p-5">
+      {/* Historical Evidence Summary + Previously Failed Approaches */}
+      <div className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#72D9C5]">
-            03. Memory Evidence
+            Historical Evidence
           </p>
           {typeof memoryCount === "number" && (
             <span className="font-mono text-[10px] text-[#89958D]">
@@ -272,78 +348,30 @@ export function DiagnosisPanel({
             </span>
           )}
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-[#D0DBD3]">
+        <p className="text-sm leading-relaxed text-[#D0DBD3]">
           {diagnosis.memoryInfluence}
         </p>
-      </div>
 
-      {/* 04. Recommended Solution */}
-      <div className="p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <Wrench className="h-3.5 w-3.5 text-[#C5F36B]" />
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5F36B]">
-            04. Recommended Solution
-          </p>
-        </div>
-
-        <div className="space-y-3.5">
-          {diagnosis.solutions.map((sol, idx) => (
-            <div
-              key={idx}
-              className="rounded border border-white/[0.08] bg-[#080D0C] p-4"
-            >
-              <div className="flex items-center gap-2">
-                <span className="rounded border border-[#C5F36B]/30 bg-[#C5F36B]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C5F36B]">
-                  OPTION {idx + 1}
-                </span>
-                <h4 className="text-sm font-semibold text-[#F0F5F0]">
-                  {sol.title}
-                </h4>
-              </div>
-
-              <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-sm text-[#D0DBD3]">
-                {sol.steps.map((step, stepIdx) => (
-                  <li key={stepIdx} className="leading-relaxed">
-                    {step}
-                  </li>
-                ))}
-              </ol>
-
-              <div className="mt-3 border-t border-white/[0.08] pt-2.5 text-xs leading-relaxed text-[#89958D]">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#F0F5F0]">
-                  Why this works:{" "}
-                </span>
-                {sol.explanation}
-              </div>
+        {diagnosis.previousFailedApproachesWarning &&
+          diagnosis.previousFailedApproachesWarning.trim().length > 0 && (
+            <div className="rounded border border-[#FF735F]/35 bg-[#FF735F]/10 p-3 text-xs text-[#FF998A]">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#FF735F]">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Previously Failed Approaches
+              </p>
+              <p className="mt-1 leading-relaxed text-[#F0F5F0]">
+                {diagnosis.previousFailedApproachesWarning}
+              </p>
             </div>
-          ))}
-        </div>
+          )}
       </div>
 
-      {/* 05. Code Correction */}
-      <div className="p-5">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#89958D]">
-          05. Code Correction
-        </p>
-        {codeExamples.length > 0 ? (
-          <div className="mt-3 space-y-3">
-            {codeExamples.map((sol, idx) => (
-              <CodePanel key={idx} code={sol.code!} label={sol.title} />
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-xs text-[#89958D]">
-            No code modification required — follow the operational configuration steps above.
-          </p>
-        )}
-      </div>
-
-      {/* 06. Prevention */}
+      {/* Prevention Recommendations */}
       <div className="p-5">
         <div className="mb-2.5 flex items-center gap-2">
           <ShieldCheck className="h-3.5 w-3.5 text-[#72D9C5]" />
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#72D9C5]">
-            06. Prevention
+            Prevention Recommendations
           </p>
         </div>
         {diagnosis.prevention.length > 0 ? (
