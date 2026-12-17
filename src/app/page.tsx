@@ -8,16 +8,12 @@ import {
   CheckCircle2,
   Database,
   FileWarning,
-  Layers,
-  Plus,
   Sparkles,
   XCircle,
 } from "lucide-react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -25,6 +21,8 @@ import {
   YAxis,
 } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
+import { MemoryField } from "@/components/effects/MemoryField";
+import { MagneticButton } from "@/components/ui/MagneticButton";
 import {
   DemoBadge,
   SeverityBadge,
@@ -33,7 +31,7 @@ import {
 import { useIncidents } from "@/hooks/useIncidents";
 import type { MemoryVaultResponse } from "@/types/devrecall";
 
-export default function OverviewPage() {
+export default function EngineeringObservatoryPage() {
   const {
     incidents,
     hydrated,
@@ -43,7 +41,9 @@ export default function OverviewPage() {
     demoSeeded,
   } = useIncidents();
 
-  const [memoryVault, setMemoryVault] = useState<MemoryVaultResponse | null>(null);
+  const [memoryVault, setMemoryVault] = useState<MemoryVaultResponse | null>(
+    null
+  );
   const [memoryLoading, setMemoryLoading] = useState(true);
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [seedFeedback, setSeedFeedback] = useState<{
@@ -60,7 +60,7 @@ export default function OverviewPage() {
         setMemoryVault(data);
       }
     } catch {
-      // handled gracefully via null memoryVault
+      // handled via null memoryVault
     } finally {
       setMemoryLoading(false);
     }
@@ -81,7 +81,7 @@ export default function OverviewPage() {
         throw new Error(data.error || "Failed to seed demo memory.");
       }
       if (Array.isArray(data.incidents)) {
-        mergeDemoIncidents(data.incidents);
+        await mergeDemoIncidents(data.incidents);
       }
       setSeedFeedback({
         ok: true,
@@ -100,59 +100,95 @@ export default function OverviewPage() {
   };
 
   const recentIncidents = incidents.slice(0, 6);
-  const memoriesStoredLabel =
-    memoryLoading
-      ? "..."
-      : memoryVault?.status === "connected"
-        ? String(memoryVault.totalAvailable)
-        : "Offline";
+  const memoriesStoredLabel = memoryLoading
+    ? "..."
+    : memoryVault?.status === "connected"
+      ? String(memoryVault.totalAvailable)
+      : "Offline";
 
   return (
     <AppShell
-      title="Engineering Overview"
-      subtitle="Your debugging intelligence, incident history and accumulated engineering memory."
+      eyebrow="ENGINEERING OBSERVATORY"
+      title="DEVRECALL"
+      subtitle="Every bug leaves a trace. Every fix becomes knowledge."
       actions={
         <>
           <button
             type="button"
             disabled={seedingDemo}
             onClick={() => void handleLoadDemo()}
-            className="inline-flex items-center gap-1.5 rounded border border-[#E0E2DC] bg-white px-3 py-2 font-mono text-xs font-medium text-[#20242A] transition hover:border-[#20242A] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 font-mono text-xs font-medium text-[#F0F5F0] transition hover:border-[#72D9C5]/50 hover:text-[#72D9C5] disabled:opacity-50"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#547DAA]" />
+            <Sparkles className="h-3.5 w-3.5 text-[#72D9C5]" />
             {seedingDemo
-              ? "Seeding Demo..."
+              ? "Seeding..."
               : demoSeeded
                 ? "Refresh Demo Memory"
                 : "Load Demo Memory"}
           </button>
-          <Link
-            href="/debug"
-            className="inline-flex items-center gap-1.5 rounded bg-[#171A1F] px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#C5F36B] transition hover:bg-[#242932]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Investigation
+          <Link href="/debug">
+            <MagneticButton
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
+            >
+              Start Investigating
+              <ArrowRight className="h-3.5 w-3.5" />
+            </MagneticButton>
           </Link>
         </>
       }
     >
       <div className="space-y-6">
+        {/* Ambient Observatory Hero Strip */}
+        <section className="reflective-panel relative overflow-hidden rounded-md px-6 py-7">
+          <MemoryField variant="ambient" />
+          <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="max-w-2xl space-y-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[#72D9C5]">
+                DEVRECALL · PERSISTENT INCIDENT INTELLIGENCE
+              </p>
+              <h2 className="text-2xl font-semibold tracking-tight text-[#F0F5F0] sm:text-3xl">
+                Every bug leaves a trace. Every fix becomes knowledge.
+              </h2>
+              <p className="text-sm leading-relaxed text-[#89958D]">
+                An intelligent debugging agent that turns every engineering incident into experience for the next one—combining Hindsight memory recall with structured Groq root-cause analysis.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <Link
+                href="/debug"
+                className="inline-flex items-center gap-2 rounded bg-[#C5F36B] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
+              >
+                Start Investigating
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/memory"
+                className="inline-flex items-center gap-2 rounded border border-white/[0.12] bg-[#111917]/85 px-4 py-2.5 font-mono text-xs font-medium text-[#72D9C5] transition hover:border-[#72D9C5]/50"
+              >
+                Open Neural Pond
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {/* Demo seed notice / feedback */}
         {seedFeedback && (
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded border px-4 py-2.5 text-sm ${
               seedFeedback.ok
-                ? "border-[#438B68]/35 bg-[#438B68]/10 text-[#23543C]"
-                : "border-[#D95D52]/35 bg-[#D95D52]/10 text-[#8F2D24]"
+                ? "border-[#72D9C5]/35 bg-[#72D9C5]/10 text-[#72D9C5]"
+                : "border-[#FF735F]/40 bg-[#FF735F]/10 text-[#FF998A]"
             }`}
           >
             <span>{seedFeedback.message}</span>
             {seedFeedback.ok && (
               <Link
                 href="/debug?sample=prisma"
-                className="inline-flex items-center gap-1 font-mono text-xs font-semibold underline"
+                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C5F36B] underline"
               >
-                Test Prisma follow-up in New Debug
+                Test Prisma follow-up in Forensic Lab
                 <ArrowRight className="h-3 w-3" />
               </Link>
             )}
@@ -160,18 +196,18 @@ export default function OverviewPage() {
         )}
 
         {hydrated && analytics.demoCount > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#547DAA]/35 bg-[#547DAA]/5 px-4 py-2 text-xs text-[#2D5078]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#72D9C5]/30 bg-[#72D9C5]/[0.06] px-4 py-2 text-xs text-[#72D9C5]">
             <div className="flex items-center gap-2">
               <DemoBadge />
               <span>
-                Showing {analytics.demoCount} clearly labeled synthetic demo{" "}
-                {analytics.demoCount === 1 ? "incident" : "incidents"} alongside your
+                Showing {analytics.demoCount} labeled synthetic demo{" "}
+                {analytics.demoCount === 1 ? "incident" : "incidents"} alongside
                 live workbench sessions.
               </span>
             </div>
             <Link
               href="/settings"
-              className="font-mono text-[11px] underline hover:text-[#20242A]"
+              className="font-mono text-[11px] underline hover:text-[#F0F5F0]"
             >
               Manage demo data
             </Link>
@@ -180,66 +216,66 @@ export default function OverviewPage() {
 
         {/* KPI Cards */}
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded border border-[#E0E2DC] bg-white p-4">
+          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#777D85]">
-                Total Debugging Sessions
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                Total Investigations
               </span>
-              <Activity className="h-4 w-4 text-[#777D85]" />
+              <Activity className="h-4 w-4 text-[#89958D]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#20242A]">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#F0F5F0]">
               {hydrated ? analytics.total : "—"}
             </p>
-            <p className="mt-1 text-xs text-[#777D85]">
+            <p className="mt-1 text-xs text-[#89958D]">
               {hydrated
-                ? `${analytics.open} open awaiting confirmation`
+                ? `${analytics.open} open awaiting verification`
                 : "Loading local history..."}
             </p>
           </div>
 
-          <div className="rounded border border-[#E0E2DC] bg-white p-4">
+          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#777D85]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                 Resolved Incidents
               </span>
-              <CheckCircle2 className="h-4 w-4 text-[#438B68]" />
+              <CheckCircle2 className="h-4 w-4 text-[#C5F36B]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#2F6E50]">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
               {hydrated ? analytics.resolved : "—"}
             </p>
-            <p className="mt-1 text-xs text-[#777D85]">
+            <p className="mt-1 text-xs text-[#89958D]">
               {analytics.resolutionRate !== null
                 ? `${analytics.resolutionRate}% confirmed resolution rate`
                 : "No decided incidents yet"}
             </p>
           </div>
 
-          <div className="rounded border border-[#E0E2DC] bg-white p-4">
+          <div className="reflective-panel reflective-panel-hover rounded-md p-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#777D85]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                 Unresolved Incidents
               </span>
-              <XCircle className="h-4 w-4 text-[#D95D52]" />
+              <XCircle className="h-4 w-4 text-[#FF735F]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#B33D33]">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#FF735F]">
               {hydrated ? analytics.unresolved : "—"}
             </p>
-            <p className="mt-1 text-xs text-[#777D85]">
+            <p className="mt-1 text-xs text-[#89958D]">
               Retained as negative evidence
             </p>
           </div>
 
-          <div className="rounded border border-[#E0E2DC] bg-[#171A1F] p-4 text-white">
+          <div className="rounded-md border border-[#72D9C5]/30 bg-[#111917] p-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#9AA0A8]">
-                Memories Stored
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#72D9C5]">
+                Memories Retained
               </span>
-              <Database className="h-4 w-4 text-[#C5F36B]" />
+              <Database className="h-4 w-4 text-[#72D9C5]" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#72D9C5]">
               {memoriesStoredLabel}
             </p>
-            <p className="mt-1 truncate font-mono text-[11px] text-[#9AA0A8]">
+            <p className="mt-1 truncate font-mono text-[11px] text-[#89958D]">
               {memoryVault?.status === "connected"
                 ? `bank: ${memoryVault.bankId}`
                 : memoryVault?.errorMessage || "Hindsight disconnected"}
@@ -247,16 +283,19 @@ export default function OverviewPage() {
           </div>
         </section>
 
-        {/* Recurring Pattern Detection Callout (Feature 9) */}
+        {/* Interactive Incident Memory Field */}
+        <MemoryField variant="interactive" incidents={incidents} />
+
+        {/* Recurring Pattern Detection Callout */}
         {hydrated && extendedAnalytics.recurringPatterns.length > 0 && (
-          <section className="rounded border border-[#D95D52]/35 bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E0E2DC] pb-2.5">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#B33D33]">
+          <section className="rounded-md border border-[#FF735F]/35 bg-[#111917] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] pb-2.5">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#FF735F]">
                 Recurring Pattern Detected ({extendedAnalytics.recurringPatterns.length})
               </span>
               <Link
                 href="/insights"
-                className="font-mono text-[11px] text-[#547DAA] hover:underline"
+                className="font-mono text-[11px] text-[#72D9C5] hover:underline"
               >
                 Inspect Patterns →
               </Link>
@@ -265,21 +304,23 @@ export default function OverviewPage() {
               {extendedAnalytics.recurringPatterns.slice(0, 2).map((pat) => (
                 <div
                   key={pat.id}
-                  className="rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3 text-xs"
+                  className="rounded border border-white/[0.08] bg-[#080D0C] p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#20242A]">
+                    <span className="font-semibold text-[#F0F5F0]">
                       {pat.occurrences} incidents involved {pat.category}
                     </span>
-                    <span className="rounded border border-[#E0E2DC] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#5A6068]">
+                    <span className="rounded border border-white/[0.1] bg-[#19221F] px-1.5 py-0.5 font-mono text-[10px] text-[#89958D]">
                       {pat.languages.join(", ")}
                     </span>
                   </div>
-                  <p className="mt-1 text-[#4A5058]">
-                    <span className="font-semibold">Common root cause:</span>{" "}
+                  <p className="mt-1 text-[#89958D]">
+                    <span className="font-semibold text-[#F0F5F0]">
+                      Common root cause:
+                    </span>{" "}
                     {pat.commonRootCause}
                   </p>
-                  <p className="mt-1 text-[#2F6E50]">
+                  <p className="mt-1 text-[#C5F36B]">
                     <span className="font-semibold">Preventive action:</span>{" "}
                     {pat.suggestedPreventiveAction}
                   </p>
@@ -289,352 +330,245 @@ export default function OverviewPage() {
           </section>
         )}
 
-        {/* Charts Row */}
+        {/* Recent Activity + Debugging Trends + Memory Intelligence */}
         <section className="grid gap-4 lg:grid-cols-12">
-          <div className="rounded border border-[#E0E2DC] bg-white p-5 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                  Debugging Activity Over Time
-                </h2>
-                <p className="text-xs text-[#777D85]">
-                  Sessions recorded per day in your workbench
-                </p>
-              </div>
-              <Link
-                href="/insights"
-                className="font-mono text-[11px] text-[#547DAA] hover:underline"
-              >
-                Full Insights →
-              </Link>
-            </div>
-
-            {hydrated && analytics.byDate.length > 0 ? (
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={analytics.byDate}>
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fontSize: 11, fill: "#777D85" }}
-                      stroke="#E0E2DC"
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "#777D85" }}
-                      stroke="#E0E2DC"
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        borderRadius: "4px",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="total"
-                      name="Sessions"
-                      stroke="#20242A"
-                      fill="#C5F36B"
-                      fillOpacity={0.45}
-                      strokeWidth={2}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="resolved"
-                      name="Resolved"
-                      stroke="#438B68"
-                      fill="#438B68"
-                      fillOpacity={0.2}
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="flex h-56 flex-col items-center justify-center rounded border border-dashed border-[#E0E2DC] bg-[#FAFAF7] text-center">
-                <Activity className="h-5 w-5 text-[#9AA0A8]" />
-                <p className="mt-2 text-sm font-medium text-[#4A5058]">
-                  No debugging activity recorded yet
-                </p>
-                <p className="mt-0.5 text-xs text-[#777D85]">
-                  Run an investigation or load demo memory to populate timeline telemetry.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded border border-[#E0E2DC] bg-white p-5 lg:col-span-5">
-            <div className="mb-4">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                Technology Distribution
-              </h2>
-              <p className="text-xs text-[#777D85]">
-                Incidents grouped by programming language
-              </p>
-            </div>
-
-            {hydrated && analytics.byLanguage.length > 0 ? (
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={analytics.byLanguage} layout="vertical">
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
-                    <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "#777D85" }}
-                      stroke="#E0E2DC"
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={90}
-                      tick={{ fontSize: 11, fill: "#20242A" }}
-                      stroke="#E0E2DC"
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        borderRadius: "4px",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                    />
-                    <Bar
-                      dataKey="count"
-                      name="Incidents"
-                      fill="#171A1F"
-                      radius={[0, 3, 3, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="flex h-56 flex-col items-center justify-center rounded border border-dashed border-[#E0E2DC] bg-[#FAFAF7] text-center">
-                <Layers className="h-5 w-5 text-[#9AA0A8]" />
-                <p className="mt-2 text-sm font-medium text-[#4A5058]">
-                  No language breakdown yet
-                </p>
-                <p className="mt-0.5 text-xs text-[#777D85]">
-                  Submit errors across Python, TypeScript, Go, or Rust to track stack frequency.
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Recent Incidents & Memory Intelligence */}
-        <section className="grid gap-4 lg:grid-cols-12">
-          {/* Recent Incidents */}
-          <div className="rounded border border-[#E0E2DC] bg-white lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#E0E2DC] px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <FileWarning className="h-4 w-4 text-[#777D85]" />
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                  Recent Incidents
-                </h2>
-              </div>
-              <Link
-                href="/incidents"
-                className="font-mono text-[11px] text-[#547DAA] hover:underline"
-              >
-                View All ({incidents.length}) →
-              </Link>
-            </div>
-
-            {hydrated && recentIncidents.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E0E2DC] bg-[#FAFAF7] font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
-                    <tr>
-                      <th className="px-4 py-2.5">ID</th>
-                      <th className="px-4 py-2.5">Error Title</th>
-                      <th className="px-4 py-2.5">Stack</th>
-                      <th className="px-4 py-2.5">Severity</th>
-                      <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E0E2DC]">
-                    {recentIncidents.map((inc) => (
-                      <tr
-                        key={inc.id}
-                        className="transition hover:bg-[#FAFAF7]"
-                      >
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#5A6068]">
-                          <Link
-                            href={`/incidents?id=${encodeURIComponent(inc.id)}`}
-                            className="hover:underline"
-                          >
-                            {inc.id}
-                          </Link>
-                        </td>
-                        <td className="max-w-[220px] px-4 py-2.5">
-                          <Link
-                            href={`/incidents?id=${encodeURIComponent(inc.id)}`}
-                            className="line-clamp-1 font-medium text-[#20242A] hover:underline"
-                          >
-                            {inc.title}
-                          </Link>
-                          {inc.isDemo && (
-                            <span className="mt-0.5 inline-block font-mono text-[9px] uppercase text-[#547DAA]">
-                              Synthetic Demo
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-[#5A6068]">
-                          {inc.language}
-                          {inc.framework && inc.framework !== "None / Vanilla"
-                            ? ` · ${inc.framework}`
-                            : ""}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5">
-                          <SeverityBadge severity={inc.severity} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5">
-                          <StatusBadge status={inc.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#777D85]">
-                          {inc.createdAt.slice(0, 10)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center">
-                <p className="text-sm font-medium text-[#4A5058]">
-                  No incidents investigated yet
-                </p>
-                <p className="mt-1 text-xs text-[#777D85]">
-                  Start a new debugging session to analyze an error and build persistent memory.
-                </p>
+          <div className="space-y-4 lg:col-span-7">
+            {/* Recent Incidents */}
+            <div className="reflective-panel rounded-md">
+              <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <FileWarning className="h-4 w-4 text-[#89958D]" />
+                  <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
+                    Recent Activity
+                  </h2>
+                </div>
                 <Link
-                  href="/debug"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded bg-[#171A1F] px-3 py-1.5 font-mono text-xs text-[#C5F36B]"
+                  href="/incidents"
+                  className="font-mono text-[11px] text-[#72D9C5] hover:underline"
                 >
-                  Open Debug Workbench
+                  Archive ({incidents.length}) →
                 </Link>
               </div>
-            )}
+
+              {hydrated && recentIncidents.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-white/[0.09] bg-[#080D0C] font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
+                      <tr>
+                        <th className="px-4 py-2.5">ID</th>
+                        <th className="px-4 py-2.5">Error Signature</th>
+                        <th className="px-4 py-2.5">Stack</th>
+                        <th className="px-4 py-2.5">Severity</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.07]">
+                      {recentIncidents.map((inc) => (
+                        <tr
+                          key={inc.id}
+                          className="transition hover:bg-[#19221F]/60"
+                        >
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#72D9C5]">
+                            <Link
+                              href={`/incidents?id=${encodeURIComponent(inc.id)}`}
+                              className="hover:underline"
+                            >
+                              {inc.id}
+                            </Link>
+                          </td>
+                          <td className="max-w-[220px] px-4 py-2.5">
+                            <Link
+                              href={`/incidents?id=${encodeURIComponent(inc.id)}`}
+                              className="line-clamp-1 font-medium text-[#F0F5F0] hover:underline"
+                            >
+                              {inc.title}
+                            </Link>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-[#89958D]">
+                            {inc.language}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5">
+                            <SeverityBadge severity={inc.severity} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5">
+                            <StatusBadge status={inc.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-[#89958D]">
+                            {inc.createdAt.slice(0, 10)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-8 text-center">
+                  <p className="text-sm font-medium text-[#F0F5F0]">
+                    No incidents investigated yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#89958D]">
+                    Launch Forensic Lab to analyze an error and begin retaining debugging memory.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Debugging Trends (single clean chart) */}
+            <div className="reflective-panel rounded-md p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
+                    Debugging Trends
+                  </h2>
+                  <p className="text-xs text-[#89958D]">
+                    Recorded investigations vs confirmed resolutions over time
+                  </p>
+                </div>
+                <Link
+                  href="/insights"
+                  className="font-mono text-[11px] text-[#72D9C5] hover:underline"
+                >
+                  Full Telemetry →
+                </Link>
+              </div>
+
+              {hydrated && analytics.byDate.length > 0 ? (
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={analytics.byDate}>
+                      <CartesianGrid
+                        stroke="rgba(255,255,255,0.06)"
+                        strokeDasharray="3 3"
+                      />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 11, fill: "#89958D" }}
+                        stroke="rgba(255,255,255,0.09)"
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 11, fill: "#89958D" }}
+                        stroke="rgba(255,255,255,0.09)"
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#111917",
+                          border: "1px solid rgba(255,255,255,0.12)",
+                          borderRadius: "4px",
+                          color: "#F0F5F0",
+                          fontSize: "12px",
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="total"
+                        name="Investigations"
+                        stroke="#72D9C5"
+                        fill="#72D9C5"
+                        fillOpacity={0.18}
+                        strokeWidth={2}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="resolved"
+                        name="Resolved"
+                        stroke="#C5F36B"
+                        fill="#C5F36B"
+                        fillOpacity={0.22}
+                        strokeWidth={2}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="flex h-44 items-center justify-center rounded border border-dashed border-white/[0.1] bg-[#080D0C] text-xs text-[#89958D]">
+                  No timeline data recorded yet.
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Memory Intelligence Panel */}
-          <div className="rounded border border-[#E0E2DC] bg-white lg:col-span-5">
-            <div className="flex items-center justify-between border-b border-[#E0E2DC] px-5 py-3.5">
+          {/* Memory Activity & Intelligence */}
+          <div className="reflective-panel rounded-md lg:col-span-5">
+            <div className="flex items-center justify-between border-b border-white/[0.09] px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-[#438B68]" />
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                  Memory Intelligence
+                <Database className="h-4 w-4 text-[#72D9C5]" />
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
+                  Memory Activity
                 </h2>
               </div>
               <Link
                 href="/memory"
-                className="font-mono text-[11px] text-[#547DAA] hover:underline"
+                className="font-mono text-[11px] text-[#72D9C5] hover:underline"
               >
-                Memory Vault →
+                Neural Pond →
               </Link>
             </div>
 
-            <div className="divide-y divide-[#E0E2DC]">
-              {/* Most Frequently Occurring Errors */}
+            <div className="divide-y divide-white/[0.08]">
               <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#777D85]">
-                  Most Frequently Occurring Errors
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
+                  Most Frequent Errors
                 </p>
                 {analytics.frequentErrors.length > 0 ? (
                   <ul className="mt-2 space-y-2">
                     {analytics.frequentErrors.slice(0, 3).map((err, idx) => (
                       <li
                         key={idx}
-                        className="flex items-center justify-between gap-2 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-2.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-white/[0.07] bg-[#080D0C] p-2.5 text-xs"
                       >
-                        <span className="line-clamp-1 font-medium text-[#20242A]">
+                        <span className="line-clamp-1 font-medium text-[#F0F5F0]">
                           {err.title}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#5A6068]">
+                        <span className="shrink-0 font-mono text-[10px] text-[#72D9C5]">
                           {err.language} · {err.count}x
                         </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1.5 text-xs text-[#777D85]">
+                  <p className="mt-1.5 text-xs text-[#5F6B64]">
                     No repeated errors recorded yet.
                   </p>
                 )}
               </div>
 
-              {/* Recurring Root Causes */}
               <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#777D85]">
-                  Observed Root-Cause Patterns
-                </p>
-                {analytics.recurringRootCauses.length > 0 ? (
-                  <ul className="mt-2 space-y-2">
-                    {analytics.recurringRootCauses.slice(0, 3).map((rc, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start justify-between gap-2 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-2.5 text-xs"
-                      >
-                        <span className="line-clamp-2 text-[#20242A]">
-                          {rc.rootCause}
-                        </span>
-                        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#5A6068] border border-[#E0E2DC]">
-                          {rc.count}x
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1.5 text-xs text-[#777D85]">
-                    No recurring root causes observed yet.
-                  </p>
-                )}
-              </div>
-
-              {/* Confirmed Successful Solutions */}
-              <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#777D85]">
-                  Confirmed Successful Solutions
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
+                  Confirmed Solutions
                 </p>
                 {analytics.confirmedSolutions.length > 0 ? (
                   <ul className="mt-2 space-y-2">
                     {analytics.confirmedSolutions.slice(0, 3).map((sol) => (
                       <li
                         key={sol.incidentId}
-                        className="rounded border border-[#438B68]/25 bg-[#438B68]/5 p-2.5 text-xs"
+                        className="rounded border border-[#C5F36B]/25 bg-[#C5F36B]/[0.05] p-2.5 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-[#20242A] line-clamp-1">
+                          <span className="line-clamp-1 font-medium text-[#F0F5F0]">
                             {sol.solution}
                           </span>
-                          <span className="shrink-0 font-mono text-[10px] text-[#2F6E50]">
+                          <span className="shrink-0 font-mono text-[10px] text-[#C5F36B]">
                             {sol.language}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#5A6068] line-clamp-1">
+                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[#89958D]">
                           {sol.title}
                         </p>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1.5 text-xs text-[#777D85]">
+                  <p className="mt-1.5 text-xs text-[#5F6B64]">
                     Confirm an incident as Resolved to capture proven solutions.
                   </p>
                 )}
               </div>
 
-              {/* Recently Stored Hindsight Memories */}
               <div className="p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#777D85]">
-                  Recently Stored Hindsight Memories
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
+                  Recent Hindsight Memories
                 </p>
                 {memoryVault?.status === "connected" &&
                 memoryVault.memories.length > 0 ? (
@@ -642,14 +576,14 @@ export default function OverviewPage() {
                     {memoryVault.memories.slice(0, 3).map((m) => (
                       <li
                         key={m.id}
-                        className="rounded border border-[#E0E2DC] bg-[#FAFAF7] p-2.5 font-mono text-[11px] leading-relaxed text-[#2F353E]"
+                        className="rounded border border-white/[0.07] bg-[#080D0C] p-2.5 font-mono text-[11px] leading-relaxed text-[#D0DBD3]"
                       >
                         <p className="line-clamp-2">{m.text}</p>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-1.5 text-xs text-[#777D85]">
+                  <p className="mt-1.5 text-xs text-[#5F6B64]">
                     {memoryVault?.status === "connected"
                       ? "Bank is connected and empty."
                       : memoryVault?.errorMessage ||

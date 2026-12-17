@@ -22,16 +22,16 @@ export function CodePanel({ code, label = "Suggested Patch / Command" }: CodePan
   };
 
   return (
-    <div className="overflow-hidden rounded border border-[#2A2F38] bg-[#171A1F] text-[#E6E8EB]">
-      <div className="flex items-center justify-between border-b border-[#262B34] bg-[#1D2128] px-3 py-1.5">
-        <span className="flex items-center gap-1.5 font-mono text-[11px] text-[#9AA0A8]">
+    <div className="overflow-hidden rounded border border-white/[0.1] bg-[#080D0C] text-[#F0F5F0]">
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#111917] px-3 py-1.5">
+        <span className="flex items-center gap-1.5 font-mono text-[11px] text-[#89958D]">
           <Terminal className="h-3.5 w-3.5 text-[#C5F36B]" />
           {label}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded border border-[#2F3540] bg-[#242932] px-2 py-0.5 font-mono text-[11px] text-[#D2D6DC] transition hover:border-[#C5F36B]/50 hover:text-white"
+          className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-[#19221F] px-2 py-0.5 font-mono text-[11px] text-[#F0F5F0] transition hover:border-[#C5F36B]/50 hover:text-[#C5F36B] focus-visible:outline-2 focus-visible:outline-[#C5F36B]"
         >
           {copied ? (
             <>
@@ -46,7 +46,7 @@ export function CodePanel({ code, label = "Suggested Patch / Command" }: CodePan
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-[#E6E8EB]">
+      <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-[#F0F5F0]">
         <code>{code}</code>
       </pre>
     </div>

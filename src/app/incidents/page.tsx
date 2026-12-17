@@ -13,10 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { DebuggingTimeline } from "@/components/debug/DebuggingTimeline";
-import { DiagnosisView } from "@/components/debug/DiagnosisView";
+import { DiagnosisPanel } from "@/components/debug/DiagnosisPanel";
 import { FeedbackPanel } from "@/components/debug/FeedbackPanel";
-import { HindsightEvidencePanel } from "@/components/debug/HindsightEvidencePanel";
+import { InvestigationTimeline } from "@/components/debug/InvestigationTimeline";
+import { MemoryEvidence } from "@/components/debug/MemoryEvidence";
 import {
   DemoBadge,
   SeverityBadge,
@@ -25,7 +25,7 @@ import {
 import { useIncidents } from "@/hooks/useIncidents";
 import { PROGRAMMING_LANGUAGES, type IncidentRecord } from "@/types/devrecall";
 
-function IncidentsContent() {
+function InvestigationArchiveContent() {
   const searchParams = useSearchParams();
   const { incidents, hydrated, storageError, upsertIncident, clearAll } =
     useIncidents();
@@ -84,24 +84,25 @@ function IncidentsContent() {
   ]);
 
   const handleFeedbackSaved = (updated: IncidentRecord) => {
-    upsertIncident(updated);
+    void upsertIncident(updated);
     setSelectedIncident(updated);
   };
 
   return (
     <AppShell
+      eyebrow="INVESTIGATION ARCHIVE"
       title="Incident History"
-      subtitle="Searchable log of analyzed errors, root causes, and confirmed Hindsight retention outcomes."
+      subtitle="Compact log of analyzed stack traces, root causes, debugging timelines, and Hindsight retention outcomes."
       actions={
         <>
           {incidents.length > 0 && (
             <button
               type="button"
               onClick={() => {
-                clearAll();
+                void clearAll();
                 setSelectedIncident(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded border border-[#E0E2DC] bg-white px-3 py-2 font-mono text-xs text-[#5A6068] transition hover:border-[#D95D52] hover:text-[#B33D33]"
+              className="inline-flex items-center gap-1.5 rounded border border-white/[0.12] bg-[#111917] px-3 py-2 font-mono text-xs text-[#89958D] transition hover:border-[#FF735F]/50 hover:text-[#FF735F]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Clear Local History
@@ -109,31 +110,31 @@ function IncidentsContent() {
           )}
           <Link
             href="/debug"
-            className="inline-flex items-center gap-1.5 rounded bg-[#171A1F] px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#C5F36B] transition hover:bg-[#242932]"
+            className="inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56]"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Debug
+            New Investigation
           </Link>
         </>
       }
     >
       <div className="space-y-4">
         {storageError && (
-          <div className="rounded border border-[#D95D52]/40 bg-[#D95D52]/10 p-3 text-xs text-[#8F2D24]">
+          <div className="rounded border border-[#FF735F]/40 bg-[#FF735F]/10 p-3 text-xs text-[#FF998A]">
             {storageError}
           </div>
         )}
 
         {/* Filter Bar */}
-        <section className="grid gap-3 rounded border border-[#E0E2DC] bg-white p-4 md:grid-cols-12">
+        <section className="reflective-panel grid gap-3 rounded-md p-4 md:grid-cols-12">
           <div className="relative md:col-span-5">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#777D85]" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#89958D]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ID, error title, root cause, framework..."
-              className="w-full rounded border border-[#E0E2DC] bg-[#FAFAF7] py-1.5 pl-9 pr-3 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] py-1.5 pl-9 pr-3 text-sm text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#72D9C5] focus:outline-none"
             />
           </div>
 
@@ -142,7 +143,7 @@ function IncidentsContent() {
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full rounded border border-[#E0E2DC] bg-[#FAFAF7] px-2.5 py-1.5 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2.5 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="open">Open</option>
@@ -156,7 +157,7 @@ function IncidentsContent() {
               aria-label="Filter by language"
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value)}
-              className="w-full rounded border border-[#E0E2DC] bg-[#FAFAF7] px-2.5 py-1.5 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2.5 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
             >
               <option value="all">All Languages</option>
               {PROGRAMMING_LANGUAGES.map((lang) => (
@@ -172,7 +173,7 @@ function IncidentsContent() {
               aria-label="Filter by severity"
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value)}
-              className="w-full rounded border border-[#E0E2DC] bg-[#FAFAF7] px-2.5 py-1.5 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.1] bg-[#080D0C] px-2.5 py-1.5 text-sm text-[#F0F5F0] focus:border-[#72D9C5] focus:outline-none"
             >
               <option value="all">All Severities</option>
               <option value="critical">Critical</option>
@@ -186,10 +187,12 @@ function IncidentsContent() {
             <button
               type="button"
               onClick={() =>
-                setSortOrder((prev) => (prev === "newest" ? "oldest" : "newest"))
+                setSortOrder((prev) =>
+                  prev === "newest" ? "oldest" : "newest"
+                )
               }
               title={`Sort: ${sortOrder}`}
-              className="flex w-full items-center justify-center gap-1 rounded border border-[#E0E2DC] bg-[#FAFAF7] px-2 py-1.5 font-mono text-xs text-[#20242A] hover:border-[#20242A]"
+              className="flex w-full items-center justify-center gap-1 rounded border border-white/[0.1] bg-[#080D0C] px-2 py-1.5 font-mono text-xs text-[#F0F5F0] hover:border-[#72D9C5]"
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
               {sortOrder === "newest" ? "New" : "Old"}
@@ -198,11 +201,11 @@ function IncidentsContent() {
         </section>
 
         {/* Incidents Table */}
-        <section className="overflow-hidden rounded border border-[#E0E2DC] bg-white">
+        <section className="reflective-panel overflow-hidden rounded-md">
           {hydrated && filtered.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#E0E2DC] bg-[#FAFAF7] font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
+                <thead className="border-b border-white/[0.09] bg-[#080D0C] font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                   <tr>
                     <th className="px-4 py-3">Incident ID</th>
                     <th className="px-4 py-3">Error Title & Root Cause</th>
@@ -213,31 +216,31 @@ function IncidentsContent() {
                     <th className="px-4 py-3">Date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E0E2DC]">
+                <tbody className="divide-y divide-white/[0.07]">
                   {filtered.map((inc) => (
                     <tr
                       key={inc.id}
                       onClick={() => setSelectedIncident(inc)}
-                      className="cursor-pointer transition hover:bg-[#FAFAF7]"
+                      className="cursor-pointer transition hover:bg-[#19221F]/70"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] font-medium text-[#20242A]">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] font-medium text-[#72D9C5]">
                         {inc.id}
                       </td>
                       <td className="max-w-md px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium text-[#20242A]">
+                          <span className="font-medium text-[#F0F5F0]">
                             {inc.title}
                           </span>
                           {inc.isDemo && <DemoBadge />}
                         </div>
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[#777D85]">
+                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[#89958D]">
                           {inc.diagnosis?.rootCause}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-[#20242A]">
+                      <td className="whitespace-nowrap px-4 py-3 text-[#F0F5F0]">
                         {inc.language}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-[#5A6068]">
+                      <td className="whitespace-nowrap px-4 py-3 text-[#89958D]">
                         {inc.framework || "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -246,7 +249,7 @@ function IncidentsContent() {
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge status={inc.status} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#777D85]">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#89958D]">
                         {inc.createdAt.slice(0, 10)}
                       </td>
                     </tr>
@@ -256,22 +259,22 @@ function IncidentsContent() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center p-12 text-center">
-              <FileWarning className="h-6 w-6 text-[#9AA0A8]" />
-              <p className="mt-2.5 text-sm font-medium text-[#20242A]">
+              <FileWarning className="h-6 w-6 text-[#89958D]" />
+              <p className="mt-2.5 text-sm font-medium text-[#F0F5F0]">
                 {incidents.length === 0
                   ? "No debugging incidents recorded yet"
                   : "No incidents match your active filters"}
               </p>
-              <p className="mt-1 max-w-md text-xs text-[#777D85]">
+              <p className="mt-1 max-w-md text-xs text-[#89958D]">
                 {incidents.length === 0
-                  ? "Investigate an error in the Debug Workbench or load synthetic demo memories to see structured incident logs."
+                  ? "Investigate an error in Forensic Lab or load demo memory to populate your Investigation Archive."
                   : "Try clearing one of the status, language, or severity filters."}
               </p>
               <Link
                 href="/debug"
-                className="mt-4 inline-flex items-center gap-1.5 rounded bg-[#171A1F] px-3.5 py-2 font-mono text-xs font-semibold text-[#C5F36B]"
+                className="mt-4 inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-3.5 py-2 font-mono text-xs font-bold uppercase text-[#080D0C]"
               >
-                Start Investigation
+                Open Forensic Lab
               </Link>
             </div>
           )}
@@ -286,11 +289,11 @@ function IncidentsContent() {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]" />
-          <Dialog.Content className="fixed inset-y-0 right-0 z-50 w-full max-w-3xl overflow-y-auto border-l border-[#E0E2DC] bg-[#F5F5F1] shadow-2xl focus:outline-none">
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/75 backdrop-blur-[2px]" />
+          <Dialog.Content className="fixed inset-y-0 right-0 z-50 w-full max-w-3xl overflow-y-auto border-l border-white/[0.1] bg-[#080D0C] shadow-2xl focus:outline-none">
             {selectedIncident && (
               <div className="flex flex-col">
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#E0E2DC] bg-[#171A1F] px-5 py-4 text-white">
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.09] bg-[#0B1210]/95 px-5 py-4 text-[#F0F5F0] backdrop-blur-sm">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-[#C5F36B]">
@@ -299,30 +302,31 @@ function IncidentsContent() {
                       <StatusBadge status={selectedIncident.status} />
                       {selectedIncident.isDemo && <DemoBadge />}
                     </div>
-                    <Dialog.Title className="mt-1 text-base font-semibold text-white">
+                    <Dialog.Title className="mt-1 text-base font-semibold text-[#F0F5F0]">
                       {selectedIncident.title}
                     </Dialog.Title>
                   </div>
                   <Dialog.Close
                     aria-label="Close incident details"
-                    className="rounded border border-[#2F3540] p-1.5 text-[#C5CBD3] hover:bg-[#242932] hover:text-white"
+                    className="rounded border border-white/[0.12] bg-[#111917] p-1.5 text-[#89958D] hover:text-[#F0F5F0]"
                   >
                     <X className="h-4 w-4" />
                   </Dialog.Close>
                 </div>
 
                 <div className="space-y-5 p-5">
-                  <div className="rounded border border-[#E0E2DC] bg-white p-4">
-                    <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#777D85]">
+                  <div className="reflective-panel rounded-md p-4">
+                    <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#89958D]">
                       Submitted Error Trace ({selectedIncident.language} ·{" "}
-                      {selectedIncident.framework} · {selectedIncident.environment})
+                      {selectedIncident.framework} ·{" "}
+                      {selectedIncident.environment})
                     </p>
-                    <pre className="max-h-48 overflow-auto rounded border border-[#2A2F38] bg-[#171A1F] p-3 font-mono text-xs text-[#E6E8EB]">
+                    <pre className="max-h-48 overflow-auto rounded border border-white/[0.08] bg-[#080D0C] p-3 font-mono text-xs text-[#F0F5F0]">
                       {selectedIncident.errorMessage}
                     </pre>
                   </div>
 
-                  <HindsightEvidencePanel
+                  <MemoryEvidence
                     memoryEvidence={selectedIncident.memoryEvidence}
                     memoryInfluence={selectedIncident.diagnosis.memoryInfluence}
                     previousFailedApproachesWarning={
@@ -330,14 +334,15 @@ function IncidentsContent() {
                     }
                   />
 
-                  <DiagnosisView
+                  <DiagnosisPanel
                     diagnosis={selectedIncident.diagnosis}
                     incidentId={selectedIncident.id}
+                    memoryCount={selectedIncident.memoryEvidence.count}
                   />
 
                   {selectedIncident.timeline &&
                     selectedIncident.timeline.length > 0 && (
-                      <DebuggingTimeline
+                      <InvestigationTimeline
                         incidentId={selectedIncident.id}
                         events={selectedIncident.timeline}
                       />
@@ -361,12 +366,12 @@ export default function IncidentsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F5F5F1] p-8 font-mono text-xs text-[#777D85]">
-          Loading incidents...
+        <div className="min-h-screen bg-[#080D0C] p-8 font-mono text-xs text-[#89958D]">
+          Loading Investigation Archive...
         </div>
       }
     >
-      <IncidentsContent />
+      <InvestigationArchiveContent />
     </Suspense>
   );
 }

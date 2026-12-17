@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevRecall — Engineering Incident Workbench",
+  title: "DevRecall — Forensic Incident & Memory Platform",
   description:
-    "Debug once. Remember forever. An AI debugging agent powered by persistent Hindsight memory and Groq inference.",
+    "Every bug leaves a trace. Every fix becomes knowledge. AI debugging agent powered by Groq and Hindsight persistent memory.",
 };
 
 export default function RootLayout({
@@ -28,9 +28,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen bg-[#F5F5F1] text-[#20242A] antialiased">
+      <body className="min-h-screen bg-[#080D0C] text-[#F0F5F0] antialiased selection:bg-[#C5F36B]/25 selection:text-[#F0F5F0]">
         {children}
       </body>
     </html>

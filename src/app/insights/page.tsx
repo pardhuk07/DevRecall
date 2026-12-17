@@ -27,10 +27,18 @@ import { DemoBadge, StatusBadge } from "@/components/ui/StatusBadges";
 import { useIncidents } from "@/hooks/useIncidents";
 
 const SEVERITY_COLORS: Record<string, string> = {
-  critical: "#D95D52",
-  high: "#C76B2C",
-  medium: "#547DAA",
-  low: "#777D85",
+  critical: "#FF735F",
+  high: "#EAB76C",
+  medium: "#72D9C5",
+  low: "#89958D",
+};
+
+const TOOLTIP_STYLE = {
+  backgroundColor: "#111917",
+  border: "1px solid rgba(255,255,255,0.12)",
+  borderRadius: "4px",
+  color: "#F0F5F0",
+  fontSize: "12px",
 };
 
 export default function InsightsPage() {
@@ -41,49 +49,50 @@ export default function InsightsPage() {
 
   return (
     <AppShell
-      title="Engineering Insights"
-      subtitle="Telemetry, recurring patterns, and resolution analytics computed strictly from recorded sessions."
+      eyebrow="SYSTEM INSIGHTS"
+      title="Engineering Telemetry"
+      subtitle="Activity, recurring patterns, and resolution analytics computed strictly from recorded sessions."
       actions={
         <Link
           href="/debug"
-          className="rounded bg-[#171A1F] px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#C5F36B] hover:bg-[#242932]"
+          className="rounded bg-[#C5F36B] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] hover:bg-[#b8ea56]"
         >
           New Investigation
         </Link>
       }
     >
       {!hydrated ? (
-        <div className="rounded border border-[#E0E2DC] bg-white p-8 font-mono text-xs text-[#777D85]">
+        <div className="reflective-panel rounded-md p-8 font-mono text-xs text-[#89958D]">
           Loading local telemetry...
         </div>
       ) : !hasData ? (
-        <div className="flex flex-col items-center justify-center rounded border border-[#E0E2DC] bg-white p-12 text-center">
-          <BarChart3 className="h-7 w-7 text-[#9AA0A8]" />
-          <h2 className="mt-3 text-base font-semibold text-[#20242A]">
+        <div className="reflective-panel flex flex-col items-center justify-center rounded-md p-12 text-center">
+          <BarChart3 className="h-7 w-7 text-[#72D9C5]" />
+          <h2 className="mt-3 text-base font-semibold text-[#F0F5F0]">
             Insufficient Incident Data for Analytics
           </h2>
-          <p className="mt-1 max-w-md text-xs text-[#777D85]">
-            DevRecall does not fabricate synthetic charts. Submit debugging investigations or seed demo incidents from the Overview or Memory Vault pages to view real analytics.
+          <p className="mt-1 max-w-md text-xs text-[#89958D]">
+            DevRecall does not fabricate synthetic charts. Submit investigations in Forensic Lab or load demo memory to view real telemetry.
           </p>
           <div className="mt-4 flex gap-2.5">
             <Link
               href="/debug"
-              className="rounded bg-[#C5F36B] px-4 py-2 font-mono text-xs font-bold uppercase text-[#171A1F]"
+              className="rounded bg-[#C5F36B] px-4 py-2 font-mono text-xs font-bold uppercase text-[#080D0C]"
             >
-              Start Debugging
+              Start Investigating
             </Link>
             <Link
               href="/memory"
-              className="rounded border border-[#E0E2DC] bg-white px-4 py-2 font-mono text-xs text-[#20242A]"
+              className="rounded border border-white/[0.12] bg-[#19221F] px-4 py-2 font-mono text-xs text-[#F0F5F0]"
             >
-              Open Memory Vault
+              Open Neural Pond
             </Link>
           </div>
         </div>
       ) : (
         <div className="space-y-6">
           {analytics.demoCount > 0 && (
-            <div className="flex items-center gap-2 rounded border border-[#547DAA]/35 bg-[#547DAA]/5 px-4 py-2 text-xs text-[#2D5078]">
+            <div className="flex items-center gap-2 rounded border border-[#72D9C5]/30 bg-[#72D9C5]/[0.06] px-4 py-2 text-xs text-[#72D9C5]">
               <DemoBadge />
               <span>
                 Analytics include {analytics.demoCount} synthetic demo{" "}
@@ -94,54 +103,54 @@ export default function InsightsPage() {
 
           {/* Summary Row */}
           <section className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded border border-[#E0E2DC] bg-white p-4">
+            <div className="reflective-panel rounded-md p-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                   Successful Resolution Rate
                 </span>
-                <CheckCircle2 className="h-4 w-4 text-[#438B68]" />
+                <CheckCircle2 className="h-4 w-4 text-[#C5F36B]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#20242A]">
+              <p className="mt-2 font-mono text-2xl font-semibold text-[#C5F36B]">
                 {analytics.resolutionRate !== null
                   ? `${analytics.resolutionRate}%`
                   : "N/A"}
               </p>
-              <p className="mt-1 text-xs text-[#777D85]">
+              <p className="mt-1 text-xs text-[#89958D]">
                 {analytics.resolved} resolved /{" "}
                 {analytics.resolved + analytics.unresolved} feedback-verified
               </p>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-4">
+            <div className="reflective-panel rounded-md p-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                   Top Programming Language
                 </span>
-                <Layers className="h-4 w-4 text-[#547DAA]" />
+                <Layers className="h-4 w-4 text-[#72D9C5]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#20242A]">
+              <p className="mt-2 font-mono text-2xl font-semibold text-[#F0F5F0]">
                 {analytics.byLanguage[0]?.name || "—"}
               </p>
-              <p className="mt-1 text-xs text-[#777D85]">
+              <p className="mt-1 text-xs text-[#89958D]">
                 {analytics.byLanguage[0]?.count ?? 0} total incidents
               </p>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-4">
+            <div className="reflective-panel rounded-md p-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#89958D]">
                   Memory-Assisted Sessions
                 </span>
-                <TrendingUp className="h-4 w-4 text-[#438B68]" />
+                <TrendingUp className="h-4 w-4 text-[#72D9C5]" />
               </div>
-              <p className="mt-2 font-mono text-2xl font-semibold text-[#20242A]">
+              <p className="mt-2 font-mono text-2xl font-semibold text-[#72D9C5]">
                 {
                   incidents.filter(
                     (i) => i.memoryEvidence?.status === "connected_with_matches"
                   ).length
                 }
               </p>
-              <p className="mt-1 text-xs text-[#777D85]">
+              <p className="mt-1 text-xs text-[#89958D]">
                 Out of {incidents.length} recorded sessions
               </p>
             </div>
@@ -149,10 +158,10 @@ export default function InsightsPage() {
 
           {/* Recurring Bug Detection Panel */}
           {extendedAnalytics.recurringPatterns.length > 0 && (
-            <section className="rounded border border-[#D95D52]/35 bg-white p-5">
-              <div className="mb-3 flex items-center gap-2 border-b border-[#E0E2DC] pb-2.5">
-                <AlertTriangle className="h-4 w-4 text-[#D95D52]" />
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#B33D33]">
+            <section className="rounded-md border border-[#FF735F]/35 bg-[#111917] p-5">
+              <div className="mb-3 flex items-center gap-2 border-b border-white/[0.09] pb-2.5">
+                <AlertTriangle className="h-4 w-4 text-[#FF735F]" />
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#FF735F]">
                   Recurring Pattern Detection
                 </h2>
               </div>
@@ -160,23 +169,23 @@ export default function InsightsPage() {
                 {extendedAnalytics.recurringPatterns.map((pat) => (
                   <div
                     key={pat.id}
-                    className="rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3.5 text-xs"
+                    className="rounded border border-white/[0.08] bg-[#080D0C] p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#20242A]">
+                      <span className="font-semibold text-[#F0F5F0]">
                         {pat.occurrences} incident(s) involved {pat.category}
                       </span>
-                      <span className="font-mono text-[10px] text-[#5A6068]">
+                      <span className="font-mono text-[10px] text-[#72D9C5]">
                         {pat.languages.join(", ")}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[#4A5058]">
-                      <span className="font-semibold text-[#20242A]">
+                    <p className="mt-1.5 text-[#89958D]">
+                      <span className="font-semibold text-[#F0F5F0]">
                         Common root cause:
                       </span>{" "}
                       {pat.commonRootCause}
                     </p>
-                    <p className="mt-1 text-[#2F6E50]">
+                    <p className="mt-1 text-[#C5F36B]">
                       <span className="font-semibold">
                         Suggested preventive action:
                       </span>{" "}
@@ -190,82 +199,84 @@ export default function InsightsPage() {
 
           {/* Charts Grid */}
           <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                Debugging Sessions Over Time
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
+                Debugging Activity Over Time
               </h2>
-              <p className="mb-4 text-xs text-[#777D85]">
+              <p className="mb-4 text-xs text-[#89958D]">
                 Total vs resolved sessions by date
               </p>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={analytics.byDate}>
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#777D85" }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#777D85" }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeDasharray="3 3"
                     />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
+                    />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Line
                       type="monotone"
                       dataKey="total"
                       name="Total"
-                      stroke="#20242A"
+                      stroke="#72D9C5"
                       strokeWidth={2}
-                      dot={{ r: 3 }}
+                      dot={{ r: 3, fill: "#72D9C5" }}
                     />
                     <Line
                       type="monotone"
                       dataKey="resolved"
                       name="Resolved"
-                      stroke="#438B68"
+                      stroke="#C5F36B"
                       strokeWidth={2}
-                      dot={{ r: 3 }}
+                      dot={{ r: 3, fill: "#C5F36B" }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
                 Most Common Programming Languages
               </h2>
-              <p className="mb-4 text-xs text-[#777D85]">
+              <p className="mb-4 text-xs text-[#89958D]">
                 Recorded sessions grouped by language
               </p>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analytics.byLanguage} layout="vertical">
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeDasharray="3 3"
+                    />
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "#777D85" }}
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
                     <YAxis
                       type="category"
                       dataKey="name"
                       width={92}
-                      tick={{ fontSize: 11, fill: "#20242A" }}
+                      tick={{ fontSize: 11, fill: "#F0F5F0" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                    />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Bar
                       dataKey="count"
                       name="Incidents"
-                      fill="#171A1F"
+                      fill="#C5F36B"
                       radius={[0, 3, 3, 0]}
                     />
                   </BarChart>
@@ -273,40 +284,41 @@ export default function InsightsPage() {
               </div>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
                 Most Common Frameworks
               </h2>
-              <p className="mb-4 text-xs text-[#777D85]">
+              <p className="mb-4 text-xs text-[#89958D]">
                 Incidents grouped by runtime or framework
               </p>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={extendedAnalytics.byFramework} layout="vertical">
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
+                  <BarChart
+                    data={extendedAnalytics.byFramework}
+                    layout="vertical"
+                  >
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeDasharray="3 3"
+                    />
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "#777D85" }}
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
                     <YAxis
                       type="category"
                       dataKey="name"
                       width={120}
-                      tick={{ fontSize: 11, fill: "#20242A" }}
+                      tick={{ fontSize: 11, fill: "#F0F5F0" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                    />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Bar
                       dataKey="count"
                       name="Incidents"
-                      fill="#438B68"
+                      fill="#72D9C5"
                       radius={[0, 3, 3, 0]}
                     />
                   </BarChart>
@@ -314,40 +326,38 @@ export default function InsightsPage() {
               </div>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-                Most Frequent Error Categories
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
+                Frequent Error Categories
               </h2>
-              <p className="mb-4 text-xs text-[#777D85]">
+              <p className="mb-4 text-xs text-[#89958D]">
                 Categorized from incident logs and frameworks
               </p>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analytics.byCategory} layout="vertical">
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeDasharray="3 3"
+                    />
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "#777D85" }}
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
                     <YAxis
                       type="category"
                       dataKey="name"
                       width={130}
-                      tick={{ fontSize: 11, fill: "#20242A" }}
+                      tick={{ fontSize: 11, fill: "#F0F5F0" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                    />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Bar
                       dataKey="count"
                       name="Incidents"
-                      fill="#547DAA"
+                      fill="#EAB76C"
                       radius={[0, 3, 3, 0]}
                     />
                   </BarChart>
@@ -358,35 +368,36 @@ export default function InsightsPage() {
 
           {/* Severity Breakdown + Recent Debugging Trends */}
           <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
                 Severity Breakdown
               </h2>
-              <p className="mb-4 text-xs text-[#777D85]">
+              <p className="mb-4 text-xs text-[#89958D]">
                 Incident severity classification across sessions
               </p>
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analytics.bySeverity}>
-                    <CartesianGrid stroke="#E0E2DC" strokeDasharray="3 3" />
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeDasharray="3 3"
+                    />
                     <XAxis
                       dataKey="name"
-                      tick={{ fontSize: 11, fill: "#20242A" }}
+                      tick={{ fontSize: 11, fill: "#F0F5F0" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#777D85" }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#171A1F",
-                        border: "1px solid #2A2F38",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 11, fill: "#89958D" }}
+                      stroke="rgba(255,255,255,0.09)"
                     />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Bar dataKey="count" name="Incidents" radius={[3, 3, 0, 0]}>
                       {analytics.bySeverity.map((entry) => (
                         <Cell
                           key={entry.name}
-                          fill={SEVERITY_COLORS[entry.name] || "#547DAA"}
+                          fill={SEVERITY_COLORS[entry.name] || "#72D9C5"}
                         />
                       ))}
                     </Bar>
@@ -395,24 +406,24 @@ export default function InsightsPage() {
               </div>
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
                 Recent Debugging Trends
               </h2>
-              <p className="mb-3 text-xs text-[#777D85]">
+              <p className="mb-3 text-xs text-[#89958D]">
                 Latest sessions, environments, and memory recall hit rate
               </p>
               <div className="space-y-2">
                 {recentTrendItems.map((inc) => (
                   <div
                     key={inc.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#080D0C] p-3 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-[#20242A]">
+                      <p className="truncate font-medium text-[#F0F5F0]">
                         {inc.title}
                       </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-[#777D85]">
+                      <p className="mt-0.5 font-mono text-[10px] text-[#89958D]">
                         {inc.language} · {inc.environment} ·{" "}
                         {inc.memoryEvidence?.status === "connected_with_matches"
                           ? `${inc.memoryEvidence.count} memory match`
@@ -428,8 +439,8 @@ export default function InsightsPage() {
 
           {/* Successful vs Unsuccessful Approaches + Recurring Root Causes */}
           <section className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#2F6E50]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#C5F36B]">
                 <CheckCircle2 className="h-4 w-4" />
                 Successful Debugging Approaches
               </h2>
@@ -438,26 +449,26 @@ export default function InsightsPage() {
                   {extendedAnalytics.successfulApproaches.map((item) => (
                     <li
                       key={item.incidentId}
-                      className="rounded border border-[#438B68]/25 bg-[#438B68]/5 p-3 text-xs"
+                      className="rounded border border-[#C5F36B]/25 bg-[#C5F36B]/[0.05] p-3 text-xs"
                     >
-                      <p className="font-semibold text-[#20242A]">
+                      <p className="font-semibold text-[#F0F5F0]">
                         {item.approach}
                       </p>
-                      <p className="mt-0.5 text-[#5A6068]">
+                      <p className="mt-0.5 text-[#89958D]">
                         {item.title} ({item.language} · {item.framework})
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-xs text-[#777D85]">
+                <p className="mt-2 text-xs text-[#89958D]">
                   No confirmed resolved approaches recorded yet.
                 </p>
               )}
             </div>
 
-            <div className="rounded border border-[#E0E2DC] bg-white p-5">
-              <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#B33D33]">
+            <div className="reflective-panel rounded-md p-5">
+              <h2 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#FF735F]">
                 <XCircle className="h-4 w-4" />
                 Unsuccessful Debugging Approaches
               </h2>
@@ -466,16 +477,16 @@ export default function InsightsPage() {
                   {extendedAnalytics.unsuccessfulApproaches.map((item) => (
                     <li
                       key={item.incidentId}
-                      className="rounded border border-[#D95D52]/25 bg-[#D95D52]/5 p-3 text-xs"
+                      className="rounded border border-[#FF735F]/30 bg-[#FF735F]/[0.06] p-3 text-xs"
                     >
-                      <p className="font-semibold text-[#20242A]">
+                      <p className="font-semibold text-[#F0F5F0]">
                         {item.attemptedApproach}
                       </p>
-                      <p className="mt-0.5 text-[#5A6068]">
+                      <p className="mt-0.5 text-[#89958D]">
                         {item.title} ({item.language} · {item.framework})
                       </p>
                       {item.notes && (
-                        <p className="mt-1 font-mono text-[11px] text-[#8F2D24]">
+                        <p className="mt-1 font-mono text-[11px] text-[#FF998A]">
                           {item.notes}
                         </p>
                       )}
@@ -483,7 +494,7 @@ export default function InsightsPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-xs text-[#777D85]">
+                <p className="mt-2 text-xs text-[#89958D]">
                   No unresolved attempts recorded yet.
                 </p>
               )}
@@ -491,25 +502,25 @@ export default function InsightsPage() {
           </section>
 
           {/* Recurring Root Causes */}
-          <section className="rounded border border-[#E0E2DC] bg-white p-5">
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+          <section className="reflective-panel rounded-md p-5">
+            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
               Recurring Root Causes
             </h2>
-            <p className="mb-3 text-xs text-[#777D85]">
+            <p className="mb-3 text-xs text-[#89958D]">
               Grouped from observed incident diagnoses
             </p>
             <div className="space-y-2">
               {analytics.recurringRootCauses.map((rc, idx) => (
                 <div
                   key={idx}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-white/[0.08] bg-[#080D0C] p-3 text-xs"
                 >
-                  <p className="max-w-xl text-[#20242A]">{rc.rootCause}</p>
+                  <p className="max-w-xl text-[#F0F5F0]">{rc.rootCause}</p>
                   <div className="flex items-center gap-2 font-mono text-[11px]">
-                    <span className="rounded border border-[#E0E2DC] bg-white px-2 py-0.5 text-[#20242A]">
+                    <span className="rounded border border-white/[0.1] bg-[#19221F] px-2 py-0.5 text-[#F0F5F0]">
                       {rc.count}x
                     </span>
-                    <span className="rounded border border-[#438B68]/35 bg-[#438B68]/10 px-2 py-0.5 text-[#2F6E50]">
+                    <span className="rounded border border-[#C5F36B]/30 bg-[#C5F36B]/10 px-2 py-0.5 text-[#C5F36B]">
                       {rc.resolvedCount} resolved
                     </span>
                   </div>

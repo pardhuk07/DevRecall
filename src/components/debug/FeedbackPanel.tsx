@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { PondRipple } from "@/components/effects/PondRipple";
 import type { IncidentFeedback, IncidentRecord } from "@/types/devrecall";
 
 interface FeedbackPanelProps {
@@ -19,6 +20,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [showRetainRipple, setShowRetainRipple] = useState(false);
 
   const existingFeedback = incident.feedback;
 
@@ -27,6 +29,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
     setSubmitting(true);
     setSubmitError(null);
     setStatusBanner(null);
+    setShowRetainRipple(false);
 
     try {
       const res = await fetch("/api/feedback", {
@@ -110,6 +113,12 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
 
       onFeedbackSaved(updatedRecord);
       setMode("idle");
+
+      // Only play the retention ripple animation after confirmed backend retention
+      if (data.retainedToHindsight && outcome === "resolved") {
+        setShowRetainRipple(true);
+      }
+
       setStatusBanner(
         data.message ||
           (data.retainedToHindsight
@@ -126,13 +135,13 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
   };
 
   return (
-    <section className="rounded border border-[#E0E2DC] bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0E2DC] pb-3">
+    <section className="reflective-panel rounded-md p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.09] pb-3">
         <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
             Developer Verification & Memory Retention
           </p>
-          <p className="mt-0.5 text-xs text-[#777D85]">
+          <p className="mt-0.5 text-xs text-[#89958D]">
             Only confirmed outcomes are retained as proven fixes in Hindsight.
           </p>
         </div>
@@ -142,7 +151,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
             <button
               type="button"
               onClick={() => setMode("resolved")}
-              className="inline-flex items-center gap-1.5 rounded border border-[#438B68] bg-[#438B68] px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#387557]"
+              className="inline-flex items-center gap-1.5 rounded border border-[#C5F36B]/50 bg-[#C5F36B] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56] active:scale-[0.98]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               Resolved
@@ -150,7 +159,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
             <button
               type="button"
               onClick={() => setMode("unresolved")}
-              className="inline-flex items-center gap-1.5 rounded border border-[#D95D52] bg-white px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#B33D33] transition hover:bg-[#D95D52]/5"
+              className="inline-flex items-center gap-1.5 rounded border border-[#FF735F]/45 bg-[#FF735F]/10 px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#FF735F] transition hover:bg-[#FF735F]/20 active:scale-[0.98]"
             >
               <XCircle className="h-3.5 w-3.5" />
               Not Resolved
@@ -159,12 +168,19 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
         )}
       </div>
 
+      {/* Retention Ripple Animation — ONLY rendered after verified backend retention */}
+      {showRetainRipple && existingFeedback?.retainedToHindsight && (
+        <div className="mt-4">
+          <PondRipple mode="retain" label="EXPERIENCE RETAINED" compact />
+        </div>
+      )}
+
       {statusBanner && (
         <div
           className={`mt-4 flex items-start gap-2 rounded border p-3 text-sm ${
             existingFeedback?.retainedToHindsight
-              ? "border-[#438B68]/35 bg-[#438B68]/10 text-[#23543C]"
-              : "border-[#D95D52]/35 bg-[#D95D52]/10 text-[#8F2D24]"
+              ? "border-[#C5F36B]/35 bg-[#C5F36B]/10 text-[#C5F36B]"
+              : "border-[#FF735F]/40 bg-[#FF735F]/10 text-[#FF998A]"
           }`}
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -173,22 +189,22 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
       )}
 
       {submitError && (
-        <div className="mt-4 flex items-start gap-2 rounded border border-[#D95D52]/40 bg-[#D95D52]/10 p-3 text-sm text-[#8F2D24]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D95D52]" />
+        <div className="mt-4 flex items-start gap-2 rounded border border-[#FF735F]/40 bg-[#FF735F]/10 p-3 text-sm text-[#FF998A]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF735F]" />
           <span>{submitError}</span>
         </div>
       )}
 
       {existingFeedback && (
-        <div className="mt-4 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-4 text-sm">
+        <div className="mt-4 rounded border border-white/[0.08] bg-[#080D0C] p-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#F0F5F0]">
               Feedback Recorded:{" "}
               <span
                 className={
                   existingFeedback.outcome === "resolved"
-                    ? "text-[#2F6E50]"
-                    : "text-[#B33D33]"
+                    ? "text-[#C5F36B]"
+                    : "text-[#FF735F]"
                 }
               >
                 {existingFeedback.outcome.toUpperCase()}
@@ -197,8 +213,8 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
             <span
               className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${
                 existingFeedback.retainedToHindsight
-                  ? "border-[#438B68]/35 bg-[#438B68]/10 text-[#2F6E50]"
-                  : "border-[#D95D52]/35 bg-[#D95D52]/10 text-[#B33D33]"
+                  ? "border-[#72D9C5]/35 bg-[#72D9C5]/10 text-[#72D9C5]"
+                  : "border-[#FF735F]/40 bg-[#FF735F]/10 text-[#FF735F]"
               }`}
             >
               {existingFeedback.retainedToHindsight
@@ -208,19 +224,19 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
           </div>
 
           {existingFeedback.chosenSolution && (
-            <p className="mt-2 text-xs text-[#20242A]">
-              <span className="font-semibold">Confirmed fix: </span>
+            <p className="mt-2 text-xs text-[#F0F5F0]">
+              <span className="font-semibold text-[#89958D]">Confirmed fix: </span>
               {existingFeedback.chosenSolution}
             </p>
           )}
           {existingFeedback.developerNotes && (
-            <p className="mt-1 text-xs text-[#4A5058]">
-              <span className="font-semibold">Notes: </span>
+            <p className="mt-1 text-xs text-[#D0DBD3]">
+              <span className="font-semibold text-[#89958D]">Notes: </span>
               {existingFeedback.developerNotes}
             </p>
           )}
           {existingFeedback.retentionError && (
-            <p className="mt-1.5 font-mono text-xs text-[#B33D33]">
+            <p className="mt-1.5 font-mono text-xs text-[#FF735F]">
               Retention error: {existingFeedback.retentionError}
             </p>
           )}
@@ -228,19 +244,19 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
       )}
 
       {mode === "resolved" && !existingFeedback && (
-        <div className="mt-4 space-y-3 rounded border border-[#438B68]/30 bg-[#438B68]/5 p-4">
-          <p className="text-sm font-medium text-[#20242A]">
+        <div className="mt-4 space-y-3 rounded border border-[#C5F36B]/30 bg-[#C5F36B]/[0.05] p-4">
+          <p className="text-sm font-medium text-[#F0F5F0]">
             Confirm which solution fixed the issue
           </p>
 
           <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#5A6068]">
+            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
               Working Solution
             </label>
             <select
               value={chosenSolution}
               onChange={(e) => setChosenSolution(e.target.value)}
-              className="w-full rounded border border-[#E0E2DC] bg-white px-3 py-2 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.12] bg-[#080D0C] px-3 py-2 text-sm text-[#F0F5F0] focus:border-[#C5F36B] focus:outline-none"
             >
               {incident.diagnosis.solutions.map((s, idx) => (
                 <option key={idx} value={s.title}>
@@ -254,7 +270,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
           </div>
 
           <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#5A6068]">
+            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
               Optional Verification Context (saved to Hindsight memory)
             </label>
             <textarea
@@ -262,7 +278,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               value={developerNotes}
               onChange={(e) => setDeveloperNotes(e.target.value)}
               placeholder="e.g., Needed to restart next dev after updating DATABASE_URL in .env.local"
-              className="w-full rounded border border-[#E0E2DC] bg-white px-3 py-2 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.12] bg-[#080D0C] px-3 py-2 text-sm text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#C5F36B] focus:outline-none"
             />
           </div>
 
@@ -271,7 +287,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               type="button"
               disabled={submitting}
               onClick={() => void handleSubmit("resolved")}
-              className="inline-flex items-center gap-1.5 rounded bg-[#171A1F] px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#C5F36B] transition hover:bg-[#242932] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-[#C5F36B] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#b8ea56] disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Confirm & Retain in Hindsight
@@ -280,7 +296,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               type="button"
               disabled={submitting}
               onClick={() => setMode("idle")}
-              className="rounded border border-[#E0E2DC] bg-white px-3 py-2 text-xs text-[#5A6068] hover:bg-[#FAFAF7]"
+              className="rounded border border-white/[0.12] bg-[#19221F] px-3 py-2 text-xs text-[#89958D] hover:text-[#F0F5F0]"
             >
               Cancel
             </button>
@@ -289,13 +305,13 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
       )}
 
       {mode === "unresolved" && !existingFeedback && (
-        <div className="mt-4 space-y-3 rounded border border-[#D95D52]/30 bg-[#D95D52]/5 p-4">
-          <p className="text-sm font-medium text-[#20242A]">
+        <div className="mt-4 space-y-3 rounded border border-[#FF735F]/35 bg-[#FF735F]/[0.06] p-4">
+          <p className="text-sm font-medium text-[#F0F5F0]">
             Record what happened so DevRecall does not repeat an ineffective fix
           </p>
 
           <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#5A6068]">
+            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
               What did you try & what happened?
             </label>
             <textarea
@@ -303,12 +319,12 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               value={developerNotes}
               onChange={(e) => setDeveloperNotes(e.target.value)}
               placeholder="e.g., Tried increasing timeout and restarting container, but connection still fails."
-              className="w-full rounded border border-[#E0E2DC] bg-white px-3 py-2 text-sm text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.12] bg-[#080D0C] px-3 py-2 text-sm text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#FF735F] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#5A6068]">
+            <label className="mb-1 block font-mono text-[11px] uppercase tracking-wider text-[#89958D]">
               Follow-up Error Message (Optional)
             </label>
             <textarea
@@ -316,7 +332,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               value={additionalError}
               onChange={(e) => setAdditionalError(e.target.value)}
               placeholder="Paste any new stack trace or symptom observed after trying the fix..."
-              className="w-full rounded border border-[#E0E2DC] bg-white px-3 py-2 font-mono text-xs text-[#20242A] focus:border-[#20242A] focus:outline-none"
+              className="w-full rounded border border-white/[0.12] bg-[#080D0C] px-3 py-2 font-mono text-xs text-[#F0F5F0] placeholder:text-[#5F6B64] focus:border-[#FF735F] focus:outline-none"
             />
           </div>
 
@@ -325,7 +341,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               type="button"
               disabled={submitting}
               onClick={() => void handleSubmit("unresolved")}
-              className="inline-flex items-center gap-1.5 rounded bg-[#D95D52] px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#B8483E] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-[#FF735F] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#080D0C] transition hover:bg-[#f26551] disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Retain Unresolved Attempt
@@ -334,7 +350,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
               type="button"
               disabled={submitting}
               onClick={() => setMode("idle")}
-              className="rounded border border-[#E0E2DC] bg-white px-3 py-2 text-xs text-[#5A6068] hover:bg-[#FAFAF7]"
+              className="rounded border border-white/[0.12] bg-[#19221F] px-3 py-2 text-xs text-[#89958D] hover:text-[#F0F5F0]"
             >
               Cancel
             </button>
