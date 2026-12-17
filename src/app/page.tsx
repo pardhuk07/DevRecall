@@ -38,6 +38,7 @@ export default function OverviewPage() {
     incidents,
     hydrated,
     analytics,
+    extendedAnalytics,
     mergeDemoIncidents,
     demoSeeded,
   } = useIncidents();
@@ -245,6 +246,48 @@ export default function OverviewPage() {
             </p>
           </div>
         </section>
+
+        {/* Recurring Pattern Detection Callout (Feature 9) */}
+        {hydrated && extendedAnalytics.recurringPatterns.length > 0 && (
+          <section className="rounded border border-[#D95D52]/35 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E0E2DC] pb-2.5">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#B33D33]">
+                Recurring Pattern Detected ({extendedAnalytics.recurringPatterns.length})
+              </span>
+              <Link
+                href="/insights"
+                className="font-mono text-[11px] text-[#547DAA] hover:underline"
+              >
+                Inspect Patterns →
+              </Link>
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {extendedAnalytics.recurringPatterns.slice(0, 2).map((pat) => (
+                <div
+                  key={pat.id}
+                  className="rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#20242A]">
+                      {pat.occurrences} incidents involved {pat.category}
+                    </span>
+                    <span className="rounded border border-[#E0E2DC] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#5A6068]">
+                      {pat.languages.join(", ")}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#4A5058]">
+                    <span className="font-semibold">Common root cause:</span>{" "}
+                    {pat.commonRootCause}
+                  </p>
+                  <p className="mt-1 text-[#2F6E50]">
+                    <span className="font-semibold">Preventive action:</span>{" "}
+                    {pat.suggestedPreventiveAction}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Charts Row */}
         <section className="grid gap-4 lg:grid-cols-12">

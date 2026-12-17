@@ -37,7 +37,18 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const hindsightStatus = health?.hindsight.status ?? "disconnected";
-  const groqConfigured = health?.groq.configured ?? false;
+  const groqDiag = health?.groq.diagnosticStatus;
+  const groqConnected = groqDiag === "connected";
+  const groqLabel =
+    groqDiag === "connected"
+      ? "Connected"
+      : groqDiag === "authentication_failed"
+        ? "Auth Failed"
+        : groqDiag === "service_unavailable"
+          ? "Unavailable"
+          : health?.groq.configured
+            ? "Configured"
+            : "Missing Key";
 
   const navContent = (
     <div className="flex h-full flex-col bg-[#171A1F] text-[#E6E8EB]">
@@ -170,11 +181,11 @@ export function Sidebar({ health }: { health: HealthCheckResponse | null }) {
             <span className="flex items-center gap-1.5 font-mono text-[11px]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  groqConfigured ? "bg-[#438B68]" : "bg-[#D95D52]"
+                  groqConnected ? "bg-[#438B68]" : "bg-[#D95D52]"
                 }`}
               />
-              <span className={groqConfigured ? "text-[#9FD3B9]" : "text-[#E6887F]"}>
-                {groqConfigured ? "Ready" : "Missing Key"}
+              <span className={groqConnected ? "text-[#9FD3B9]" : "text-[#E6887F]"}>
+                {groqLabel}
               </span>
             </span>
           </div>

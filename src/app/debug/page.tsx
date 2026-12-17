@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ComparisonView } from "@/components/debug/ComparisonView";
+import { DebuggingTimeline } from "@/components/debug/DebuggingTimeline";
 import { DiagnosisView } from "@/components/debug/DiagnosisView";
 import { FeedbackPanel } from "@/components/debug/FeedbackPanel";
 import { HindsightEvidencePanel } from "@/components/debug/HindsightEvidencePanel";
@@ -167,6 +168,7 @@ function DebugWorkspaceContent() {
 
     setLoading(true);
     setLoadingStageIndex(0);
+    const submittedAt = new Date().toISOString();
 
     try {
       const useCompare = forceCompare ?? compareWithBaseline;
@@ -190,9 +192,26 @@ function DebugWorkspaceContent() {
       }
 
       const analysis = data as DebugAnalysisResponse;
+      const displayedAt = new Date().toISOString();
+      const fullTimeline = [
+        {
+          id: "evt-submitted",
+          event: "Error submitted by developer",
+          timestamp: submittedAt,
+          status: "completed" as const,
+        },
+        ...(analysis.timeline ?? []),
+        {
+          id: "evt-displayed",
+          event: "Diagnosis & memory evidence displayed",
+          timestamp: displayedAt,
+          status: "completed" as const,
+        },
+      ];
+      analysis.timeline = fullTimeline;
       setResult(analysis);
 
-      const now = analysis.analyzedAt || new Date().toISOString();
+      const now = analysis.analyzedAt || displayedAt;
       const record: IncidentRecord = {
         id: analysis.incidentId,
         title: analysis.diagnosis.title,
@@ -206,11 +225,12 @@ function DebugWorkspaceContent() {
         status: "open",
         diagnosis: analysis.diagnosis,
         memoryEvidence: analysis.memoryEvidence,
+        timeline: fullTimeline,
         createdAt: now,
         updatedAt: now,
       };
 
-      upsertIncident(record);
+      await upsertIncident(record);
       setActiveIncident(record);
     } catch (err) {
       setApiError(
@@ -224,7 +244,7 @@ function DebugWorkspaceContent() {
   };
 
   const handleFeedbackSaved = (updated: IncidentRecord) => {
-    upsertIncident(updated);
+    void upsertIncident(updated);
     setActiveIncident(updated);
   };
 
@@ -527,12 +547,20 @@ function DebugWorkspaceContent() {
             <HindsightEvidencePanel
               memoryEvidence={result.memoryEvidence}
               memoryInfluence={result.diagnosis.memoryInfluence}
+              previousFailedApproachesWarning={
+                result.diagnosis.previousFailedApproachesWarning
+              }
             />
 
             <DiagnosisView
               diagnosis={result.diagnosis}
               incidentId={result.incidentId}
               model={result.model}
+            />
+
+            <DebuggingTimeline
+              incidentId={activeIncident.id}
+              events={activeIncident.timeline ?? result.timeline ?? []}
             />
 
             {!result.baselineComparison && (

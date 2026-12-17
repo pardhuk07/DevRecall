@@ -14,6 +14,36 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useHealth } from "@/hooks/useHealth";
 import { useIncidents } from "@/hooks/useIncidents";
 
+function formatDiagnosticBadge(status?: string) {
+  switch (status) {
+    case "connected":
+      return {
+        label: "Connected",
+        ok: true,
+      };
+    case "configuration_missing":
+      return {
+        label: "Configuration Missing",
+        ok: false,
+      };
+    case "authentication_failed":
+      return {
+        label: "Authentication Failed",
+        ok: false,
+      };
+    case "service_unavailable":
+      return {
+        label: "Service Unavailable",
+        ok: false,
+      };
+    default:
+      return {
+        label: "Checking...",
+        ok: false,
+      };
+  }
+}
+
 export default function SettingsPage() {
   const { health, loading, error, refresh } = useHealth();
   const { incidents, mergeDemoIncidents, removeDemoIncidents, clearAll } =
@@ -118,17 +148,25 @@ export default function SettingsPage() {
                   Hindsight Memory Engine
                 </h2>
               </div>
-              {health?.hindsight.status === "connected" ? (
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#2F6E50]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Connected
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#B33D33]">
-                  <XCircle className="h-3.5 w-3.5" />
-                  {health?.hindsight.status || "Disconnected"}
-                </span>
-              )}
+              {(() => {
+                const badge = formatDiagnosticBadge(
+                  health?.hindsight.diagnosticStatus ??
+                    (health?.hindsight.status === "connected"
+                      ? "connected"
+                      : "service_unavailable")
+                );
+                return badge.ok ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-[#2F6E50]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {badge.label}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-[#B33D33]">
+                    <XCircle className="h-3.5 w-3.5" />
+                    {loading ? "Checking..." : badge.label}
+                  </span>
+                );
+              })()}
             </div>
 
             <dl className="mt-3 space-y-2 font-mono text-xs">
@@ -148,6 +186,14 @@ export default function SettingsPage() {
                   {health?.hindsight.configured ? "Yes (server-only)" : "No"}
                 </dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-[#777D85]">Last Checked</dt>
+                <dd className="text-[#20242A]">
+                  {health?.hindsight.lastCheckedAt
+                    ? health.hindsight.lastCheckedAt.slice(0, 19).replace("T", " ")
+                    : "—"}
+                </dd>
+              </div>
             </dl>
 
             {health?.hindsight.errorMessage && (
@@ -162,17 +208,20 @@ export default function SettingsPage() {
               <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
                 Groq Inference Engine
               </h2>
-              {health?.groq.configured ? (
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#2F6E50]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Configured
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#B33D33]">
-                  <XCircle className="h-3.5 w-3.5" />
-                  Missing Key
-                </span>
-              )}
+              {(() => {
+                const badge = formatDiagnosticBadge(health?.groq.diagnosticStatus);
+                return badge.ok ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-[#2F6E50]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {badge.label}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-[#B33D33]">
+                    <XCircle className="h-3.5 w-3.5" />
+                    {loading ? "Checking..." : badge.label}
+                  </span>
+                );
+              })()}
             </div>
 
             <dl className="mt-3 space-y-2 font-mono text-xs">
@@ -190,7 +239,21 @@ export default function SettingsPage() {
                   {health?.groq.configured ? "Yes (server-only)" : "No"}
                 </dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-[#777D85]">Last Checked</dt>
+                <dd className="text-[#20242A]">
+                  {health?.timestamp
+                    ? health.timestamp.slice(0, 19).replace("T", " ")
+                    : "—"}
+                </dd>
+              </div>
             </dl>
+
+            {health?.groq.errorMessage && (
+              <p className="mt-3 rounded border border-[#D95D52]/30 bg-[#D95D52]/5 p-2.5 font-mono text-xs text-[#8F2D24]">
+                {health.groq.errorMessage}
+              </p>
+            )}
           </div>
         </section>
 

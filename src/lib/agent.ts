@@ -1,14 +1,47 @@
 import crypto from "crypto";
 import { generateDiagnosisWithGroq } from "@/lib/groq";
 import { recallDebuggingMemories, type RetainExperienceInput } from "@/lib/hindsight";
+import { evaluateMemoriesRelevance } from "@/lib/memory-relevance";
 import { redactDebugInputs } from "@/lib/redaction";
 import type { DebugRequestPayload } from "@/lib/validation";
-import type { DebugAnalysisResponse, IncidentRecord } from "@/types/devrecall";
+import type {
+  DebugAnalysisResponse,
+  DebuggingTimelineEvent,
+  IncidentRecord,
+  MemoryEvidencePayload,
+} from "@/types/devrecall";
+
+function timelineEvent(
+  id: string,
+  event: string,
+  status: DebuggingTimelineEvent["status"],
+  details?: string
+): DebuggingTimelineEvent {
+  return {
+    id,
+    event,
+    timestamp: new Date().toISOString(),
+    status,
+    ...(details ? { details } : {}),
+  };
+}
 
 export async function analyzeDebugIncident(
   payload: DebugRequestPayload
 ): Promise<DebugAnalysisResponse> {
   const incidentId = `INC-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const timeline: DebuggingTimelineEvent[] = [];
+
+  timeline.push(
+    timelineEvent(
+      "evt-validated",
+      "Input validated & stack identified",
+      "completed",
+      `${payload.language || "Other"} / ${payload.framework || "None / Vanilla"} (${
+        payload.environment || "Local"
+      })`
+    )
+  );
 
   const redacted = redactDebugInputs({
     errorMessage: payload.errorMessage,
@@ -16,12 +49,103 @@ export async function analyzeDebugIncident(
     context: payload.context,
   });
 
-  const memoryEvidence = await recallDebuggingMemories({
+  if (redacted.report.redactionCount > 0) {
+    timeline.push(
+      timelineEvent(
+        "evt-redacted",
+        "Sensitive credentials scrubbed",
+        "info",
+        `Redacted ${redacted.report.redactionCount} item(s): ${redacted.report.categories.join(", ")}`
+      )
+    );
+  }
+
+  timeline.push(
+    timelineEvent(
+      "evt-recall-start",
+      "Hindsight memory recall initiated",
+      "info"
+    )
+  );
+
+  const rawMemoryEvidence = await recallDebuggingMemories({
     errorMessage: redacted.errorMessage,
     language: payload.language,
     framework: payload.framework,
-    limit: 5,
+    limit: 8,
   });
+
+  let memoryEvidence: MemoryEvidencePayload = rawMemoryEvidence;
+
+  if (rawMemoryEvidence.status === "connected_with_matches") {
+    const evaluated = evaluateMemoriesRelevance(rawMemoryEvidence.memories, {
+      errorMessage: redacted.errorMessage,
+      language: payload.language,
+      framework: payload.framework,
+      context: redacted.context,
+    });
+
+    if (evaluated.relevant.length > 0) {
+      memoryEvidence = {
+        ...rawMemoryEvidence,
+        status: "connected_with_matches",
+        count: evaluated.relevant.length,
+        filteredOutCount: evaluated.filteredOut.length,
+        memories: evaluated.relevant.slice(0, 5),
+        filteredMemories: evaluated.filteredOut,
+        rememberedSummary: evaluated.rememberedSummary,
+      };
+      timeline.push(
+        timelineEvent(
+          "evt-recall-done",
+          "Relevant historical memories retrieved",
+          "completed",
+          `${memoryEvidence.count} relevant memory match(es)${
+            evaluated.filteredOut.length > 0
+              ? ` (${evaluated.filteredOut.length} weakly related filtered)`
+              : ""
+          }`
+        )
+      );
+    } else {
+      memoryEvidence = {
+        ...rawMemoryEvidence,
+        status: "connected_no_matches",
+        count: 0,
+        filteredOutCount: evaluated.filteredOut.length,
+        memories: [],
+        filteredMemories: evaluated.filteredOut,
+      };
+      timeline.push(
+        timelineEvent(
+          "evt-recall-empty",
+          "Hindsight recall completed with no relevant matches",
+          "info",
+          evaluated.filteredOut.length > 0
+            ? `${evaluated.filteredOut.length} weakly related candidate(s) filtered out`
+            : "0 matching memories found"
+        )
+      );
+    }
+  } else if (rawMemoryEvidence.status === "connected_no_matches") {
+    timeline.push(
+      timelineEvent(
+        "evt-recall-empty",
+        "Hindsight recall completed (fresh investigation)",
+        "info",
+        "0 matching memories found"
+      )
+    );
+  } else {
+    timeline.push(
+      timelineEvent(
+        "evt-recall-error",
+        "Hindsight memory recall unavailable",
+        "failed",
+        rawMemoryEvidence.errorMessage || "Continuing without historical memory"
+      )
+    );
+  }
 
   const memoryAware = await generateDiagnosisWithGroq({
     errorMessage: redacted.errorMessage,
@@ -33,6 +157,15 @@ export async function analyzeDebugIncident(
     memoryEvidence,
     baselineOnly: false,
   });
+
+  timeline.push(
+    timelineEvent(
+      "evt-groq-done",
+      "Groq root-cause diagnosis generated",
+      "completed",
+      `Model ${memoryAware.model} · Severity: ${memoryAware.diagnosis.severity}`
+    )
+  );
 
   let baselineComparison: DebugAnalysisResponse["baselineComparison"] | undefined;
   if (payload.compareWithBaseline) {
@@ -49,6 +182,13 @@ export async function analyzeDebugIncident(
       diagnosis: baseline.diagnosis,
       analyzedAt: new Date().toISOString(),
     };
+    timeline.push(
+      timelineEvent(
+        "evt-baseline-done",
+        "Baseline (no-memory) comparison generated",
+        "completed"
+      )
+    );
   }
 
   return {
@@ -56,6 +196,7 @@ export async function analyzeDebugIncident(
     diagnosis: memoryAware.diagnosis,
     memoryEvidence,
     redaction: redacted.report,
+    timeline,
     model: memoryAware.model,
     analyzedAt: new Date().toISOString(),
     ...(baselineComparison ? { baselineComparison } : {}),
@@ -139,6 +280,24 @@ export function getDemoSeedDefinitions(): DemoSeedDefinition[] {
             "PrismaClient failed to establish a TCP connection to the configured PostgreSQL server during initialization.",
           rootCause:
             "Incorrect DATABASE_URL host/port configuration in .env.local and cached Next.js environment variables.",
+          potentialCauses: [
+            {
+              cause: "Stale or mismatched DATABASE_URL host/port in .env.local",
+              likelihood: "high",
+              origin: "observed_fact",
+              supportingEvidence: ["PrismaClientInitializationError P1001 on port 5432"],
+              historicalMatches: [],
+              verificationSteps: ["Check DATABASE_URL in .env.local and run `npx prisma db pull`"],
+            },
+            {
+              cause: "PostgreSQL service or Docker container not running",
+              likelihood: "medium",
+              origin: "ai_hypothesis",
+              supportingEvidence: ["TCP connection refused/unreachable on target port"],
+              historicalMatches: [],
+              verificationSteps: ["Run `docker ps` or check local PostgreSQL service status"],
+            },
+          ],
           severity: "high",
           confidence: 0.88,
           evidence: [
@@ -222,6 +381,16 @@ export function getDemoSeedDefinitions(): DemoSeedDefinition[] {
             "Initial client render diverged from server-rendered HTML during React hydration.",
           rootCause:
             "Non-deterministic browser-only reads (localStorage / locale time) executed during initial render.",
+          potentialCauses: [
+            {
+              cause: "Direct window/localStorage or locale Date access during SSR render",
+              likelihood: "high",
+              origin: "observed_fact",
+              supportingEvidence: ["Server-rendered HTML text diverged from client hydration"],
+              historicalMatches: [],
+              verificationSteps: ["Search component render body for window, localStorage, or Date.now()"],
+            },
+          ],
           severity: "medium",
           confidence: 0.91,
           evidence: ["Hydration mismatch on text content during client mount"],
@@ -298,6 +467,24 @@ export function getDemoSeedDefinitions(): DemoSeedDefinition[] {
             "Node.js Redis client timed out before completing connection setup.",
           rootCause:
             "Suspected timeout / TLS mismatch; increasing retry timeout alone did not resolve it.",
+          potentialCauses: [
+            {
+              cause: "Missing TLS protocol (`rediss://`) for managed Redis endpoint",
+              likelihood: "high",
+              origin: "ai_hypothesis",
+              supportingEvidence: ["Socket closed unexpectedly before TLS handshake completed"],
+              historicalMatches: [],
+              verificationSteps: ["Inspect REDIS_URL scheme and test with `redis-cli --tls`"],
+            },
+            {
+              cause: "Insufficient socket connectTimeout",
+              likelihood: "low",
+              origin: "ai_hypothesis",
+              supportingEvidence: ["ETIMEDOUT on port 6379"],
+              historicalMatches: ["Raising connectTimeout to 15000ms did not resolve prior attempt"],
+              verificationSteps: ["Check firewall egress rules for port 6379"],
+            },
+          ],
           severity: "critical",
           confidence: 0.64,
           evidence: ["ETIMEDOUT on port 6379 during worker startup"],

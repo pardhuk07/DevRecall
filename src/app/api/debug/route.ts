@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeDebugIncident } from "@/lib/agent";
 import { GroqDiagnosisError } from "@/lib/groq";
+import { checkRateLimit, getClientIdentifier } from "@/lib/rate-limit";
 import { debugRequestSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -8,12 +9,31 @@ export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 80 * 1024; // 80 KB safety limit
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIdentifier(request.headers);
+  const rate = checkRateLimit(`debug:${clientIp}`, {
+    maxRequests: 25,
+    windowMs: 60_000,
+  });
+
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
+    );
+  }
+
   try {
     const contentLengthHeader = request.headers.get("content-length");
     if (contentLengthHeader && Number(contentLengthHeader) > MAX_BODY_BYTES) {
       return NextResponse.json(
         {
-          error: "Request payload too large. Please trim the stack trace or code snippet.",
+          error:
+            "Request payload too large. Please trim the stack trace or code snippet.",
         },
         { status: 413 }
       );
@@ -33,7 +53,9 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error: parsed.error.issues[0]?.message || "Invalid debugging request payload.",
+          error:
+            parsed.error.issues[0]?.message ||
+            "Invalid debugging request payload.",
           issues: parsed.error.issues.map((i) => ({
             path: i.path.join("."),
             message: i.message,

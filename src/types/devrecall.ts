@@ -47,6 +47,22 @@ export type SeverityLevel = "low" | "medium" | "high" | "critical";
 
 export type IncidentStatus = "open" | "resolved" | "unresolved";
 
+export type MemoryRelevanceLevel = "highly_relevant" | "related" | "weakly_related";
+
+export type EvidenceOrigin =
+  | "observed_fact"
+  | "historical_observation"
+  | "ai_hypothesis";
+
+export interface PotentialCause {
+  cause: string;
+  likelihood: "high" | "medium" | "low";
+  origin: EvidenceOrigin;
+  supportingEvidence: string[];
+  historicalMatches: string[];
+  verificationSteps: string[];
+}
+
 export interface DiagnosisSolution {
   title: string;
   steps: string[];
@@ -58,12 +74,14 @@ export interface DiagnosisResult {
   title: string;
   summary: string;
   rootCause: string;
+  potentialCauses: PotentialCause[];
   severity: SeverityLevel;
   confidence: number;
   evidence: string[];
   solutions: DiagnosisSolution[];
   prevention: string[];
   memoryInfluence: string;
+  previousFailedApproachesWarning?: string;
   requiresMoreInformation: boolean;
   additionalInformationNeeded: string[];
 }
@@ -74,7 +92,12 @@ export interface RecalledMemory {
   type: string | null;
   mentionedAt: string | null;
   documentId?: string | null;
+  context?: string | null;
   metadata?: Record<string, unknown>;
+  relevance?: MemoryRelevanceLevel;
+  relevanceReasons?: string[];
+  outcomeStatus?: "resolved" | "unresolved" | "unknown";
+  filteredOut?: boolean;
 }
 
 export type MemoryRetrievalStatus =
@@ -84,11 +107,21 @@ export type MemoryRetrievalStatus =
   | "error"
   | "skipped";
 
+export interface RememberedSummary {
+  matchCount: number;
+  previousRootCauses: string[];
+  successfulApproaches: string[];
+  unsuccessfulApproaches: string[];
+}
+
 export interface MemoryEvidencePayload {
   status: MemoryRetrievalStatus;
   query: string;
   count: number;
+  filteredOutCount?: number;
   memories: RecalledMemory[];
+  filteredMemories?: RecalledMemory[];
+  rememberedSummary?: RememberedSummary;
   errorMessage?: string;
 }
 
@@ -97,11 +130,20 @@ export interface RedactionReport {
   categories: string[];
 }
 
+export interface DebuggingTimelineEvent {
+  id: string;
+  event: string;
+  timestamp: string;
+  status: "completed" | "failed" | "info";
+  details?: string;
+}
+
 export interface DebugAnalysisResponse {
   incidentId: string;
   diagnosis: DiagnosisResult;
   memoryEvidence: MemoryEvidencePayload;
   redaction: RedactionReport;
+  timeline: DebuggingTimelineEvent[];
   model: string;
   analyzedAt: string;
   baselineComparison?: {
@@ -133,18 +175,27 @@ export interface IncidentRecord {
   status: IncidentStatus;
   diagnosis: DiagnosisResult;
   memoryEvidence: MemoryEvidencePayload;
+  timeline?: DebuggingTimelineEvent[];
   feedback?: IncidentFeedback;
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
+export type IntegrationDiagnosticStatus =
+  | "connected"
+  | "configuration_missing"
+  | "authentication_failed"
+  | "service_unavailable";
+
 export interface HindsightHealthStatus {
   status: "connected" | "disconnected" | "error";
+  diagnosticStatus?: IntegrationDiagnosticStatus;
   configured: boolean;
   bankId: string;
   baseUrlHost: string;
   bankName?: string;
+  lastCheckedAt?: string;
   errorMessage?: string;
 }
 
@@ -153,7 +204,9 @@ export interface HealthCheckResponse {
   timestamp: string;
   groq: {
     configured: boolean;
+    diagnosticStatus: IntegrationDiagnosticStatus;
     model: string;
+    errorMessage?: string;
   };
   hindsight: HindsightHealthStatus;
 }

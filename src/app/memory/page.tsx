@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { MemoryGraph } from "@/components/memory/MemoryGraph";
 import { useIncidents } from "@/hooks/useIncidents";
 import { classifyHindsightMemory } from "@/lib/memory-utils";
 import type { MemoryVaultResponse } from "@/types/devrecall";
@@ -98,7 +99,7 @@ function FormattedReflection({ text }: { text: string }) {
 }
 
 export default function MemoryVaultPage() {
-  const { mergeDemoIncidents, removeDemoIncidents } = useIncidents();
+  const { incidents, mergeDemoIncidents, removeDemoIncidents } = useIncidents();
 
   const [vault, setVault] = useState<MemoryVaultResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -436,6 +437,9 @@ export default function MemoryVaultPage() {
 
           {reflectionText && <FormattedReflection text={reflectionText} />}
         </section>
+
+        {/* Engineering Memory Graph (P2 Feature 8) */}
+        <MemoryGraph incidents={incidents} memories={memories} />
 
         {/* Error / Disconnected State */}
         {vault && vault.status !== "connected" && (

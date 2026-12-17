@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { GitCompare, Database, Cpu } from "lucide-react";
+import { Cpu, Database, GitCompare } from "lucide-react";
 import { DiagnosisView } from "@/components/debug/DiagnosisView";
 import type { DiagnosisResult, MemoryEvidencePayload } from "@/types/devrecall";
 
@@ -28,12 +28,12 @@ export function ComparisonView({
         <div className="flex items-center gap-2">
           <GitCompare className="h-4 w-4 text-[#20242A]" />
           <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
-            Side-by-Side Comparison: Baseline vs Hindsight Memory
+            Side-by-Side Comparison: Baseline AI vs DevRecall AI (Hindsight)
           </h3>
         </div>
         <span className="font-mono text-[11px] text-[#777D85]">
           {hasMemories
-            ? `Memory-aware answer conditioned on ${memoryEvidence.count} Hindsight memories`
+            ? `Memory-aware answer conditioned on ${memoryEvidence.count} relevant Hindsight memories`
             : "No matching Hindsight memories found for this comparison"}
         </span>
       </div>
@@ -46,12 +46,73 @@ export function ComparisonView({
         </div>
       )}
 
+      {/* Structured Comparison Matrix */}
+      <div className="overflow-x-auto border-b border-[#E0E2DC]">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-[#E0E2DC] bg-[#FAFAF7] font-mono text-[10px] uppercase tracking-wider text-[#777D85]">
+            <tr>
+              <th className="w-40 px-4 py-2.5">Dimension</th>
+              <th className="px-4 py-2.5">A. Baseline AI (No Memory)</th>
+              <th className="px-4 py-2.5 text-[#20242A]">
+                B. DevRecall AI (With Hindsight)
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E0E2DC]">
+            <tr>
+              <td className="px-4 py-2.5 font-mono text-[11px] font-semibold text-[#5A6068]">
+                Root Cause
+              </td>
+              <td className="px-4 py-2.5 text-[#4A5058]">
+                {baselineDiagnosis.rootCause}
+              </td>
+              <td className="px-4 py-2.5 text-[#20242A]">
+                {memoryDiagnosis.rootCause}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-4 py-2.5 font-mono text-[11px] font-semibold text-[#5A6068]">
+                Primary Solution
+              </td>
+              <td className="px-4 py-2.5 text-[#4A5058]">
+                {baselineDiagnosis.solutions[0]?.title || "—"}
+              </td>
+              <td className="px-4 py-2.5 font-medium text-[#20242A]">
+                {memoryDiagnosis.solutions[0]?.title || "—"}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-4 py-2.5 font-mono text-[11px] font-semibold text-[#5A6068]">
+                Historical Context
+              </td>
+              <td className="px-4 py-2.5 text-[#777D85]">
+                None (stateless diagnosis)
+              </td>
+              <td className="px-4 py-2.5 text-[#2F6E50]">
+                {memoryDiagnosis.memoryInfluence}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-4 py-2.5 font-mono text-[11px] font-semibold text-[#5A6068]">
+                Prevention Focus
+              </td>
+              <td className="px-4 py-2.5 text-[#4A5058]">
+                {baselineDiagnosis.prevention[0] || "—"}
+              </td>
+              <td className="px-4 py-2.5 text-[#20242A]">
+                {memoryDiagnosis.prevention[0] || "—"}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <div className="grid gap-4 p-4 xl:grid-cols-2">
         <div className="space-y-2 rounded border border-[#E0E2DC] bg-[#FAFAF7] p-3">
           <div className="flex items-center gap-2 border-b border-[#E0E2DC] pb-2">
             <Cpu className="h-4 w-4 text-[#777D85]" />
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#5A6068]">
-              A. Baseline Diagnosis (No Memory)
+              A. Baseline AI (No Memory)
             </span>
           </div>
           <DiagnosisView diagnosis={baselineDiagnosis} model={model} compact />
@@ -61,7 +122,7 @@ export function ComparisonView({
           <div className="flex items-center justify-between gap-2 border-b border-[#E0E2DC] pb-2">
             <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#20242A]">
               <Database className="h-4 w-4 text-[#438B68]" />
-              B. Memory-Aware Diagnosis (With Hindsight)
+              B. DevRecall AI (With Hindsight)
             </span>
             <span className="rounded bg-[#171A1F] px-2 py-0.5 font-mono text-[10px] text-[#C5F36B]">
               {memoryEvidence.count} recalled

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { retainDebuggingExperience } from "@/lib/hindsight";
+import { checkRateLimit, getClientIdentifier } from "@/lib/rate-limit";
 import { redactSensitiveText } from "@/lib/redaction";
 import { feedbackRequestSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-// Guards against accidental double-clicks / duplicate concurrent submissions
 const inFlightSubmissions = new Set<string>();
 const completedSubmissions = new Map<
   string,
@@ -13,6 +13,21 @@ const completedSubmissions = new Map<
 >();
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIdentifier(request.headers);
+  const rate = checkRateLimit(`feedback:${clientIp}`, {
+    maxRequests: 30,
+    windowMs: 60_000,
+  });
+
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error: `Rate limit exceeded. Retry in ${rate.retryAfterSeconds}s.`,
+      },
+      { status: 429 }
+    );
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();

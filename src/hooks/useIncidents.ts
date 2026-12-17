@@ -1,15 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { computeExtendedInsights } from "@/lib/analytics";
 import {
-  clearIncidentsStorage,
   computeIncidentAnalytics,
   getDemoSeedFlag,
-  loadIncidentsFromStorage,
-  saveIncidentsToStorage,
   setDemoSeedFlag,
-  upsertIncidentInStorage,
 } from "@/lib/storage";
+import { incidentRepository } from "@/repositories/local-storage.repository";
 import type { IncidentRecord } from "@/types/devrecall";
 
 export function useIncidents() {
@@ -18,27 +16,26 @@ export function useIncidents() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const [demoSeeded, setDemoSeeded] = useState(false);
 
-  const reload = useCallback(() => {
-    const res = loadIncidentsFromStorage();
+  const reload = useCallback(async () => {
+    const res = await incidentRepository.list();
     setIncidents(res.incidents);
     setStorageError(res.error ?? null);
     setDemoSeeded(getDemoSeedFlag());
   }, []);
 
   useEffect(() => {
-    reload();
-    setHydrated(true);
+    void reload().then(() => setHydrated(true));
   }, [reload]);
 
-  const upsertIncident = useCallback((record: IncidentRecord) => {
-    const res = upsertIncidentInStorage(record);
+  const upsertIncident = useCallback(async (record: IncidentRecord) => {
+    const res = await incidentRepository.upsert(record);
     setIncidents(res.incidents);
     setStorageError(res.error ?? null);
     return res;
   }, []);
 
-  const mergeDemoIncidents = useCallback((demoRecords: IncidentRecord[]) => {
-    const current = loadIncidentsFromStorage().incidents;
+  const mergeDemoIncidents = useCallback(async (demoRecords: IncidentRecord[]) => {
+    const current = (await incidentRepository.list()).incidents;
     const byId = new Map<string, IncidentRecord>();
     for (const rec of current) {
       byId.set(rec.id, rec);
@@ -49,7 +46,7 @@ export function useIncidents() {
     const merged = Array.from(byId.values()).sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
-    const saved = saveIncidentsToStorage(merged);
+    const saved = await incidentRepository.saveAll(merged);
     setIncidents(merged);
     setStorageError(saved.error ?? null);
     setDemoSeedFlag(true);
@@ -57,24 +54,25 @@ export function useIncidents() {
     return saved;
   }, []);
 
-  const removeDemoIncidents = useCallback(() => {
-    const current = loadIncidentsFromStorage().incidents;
+  const removeDemoIncidents = useCallback(async () => {
+    const current = (await incidentRepository.list()).incidents;
     const filtered = current.filter((item) => !item.isDemo);
-    const saved = saveIncidentsToStorage(filtered);
+    const saved = await incidentRepository.saveAll(filtered);
     setIncidents(filtered);
     setStorageError(saved.error ?? null);
     setDemoSeedFlag(false);
     setDemoSeeded(false);
   }, []);
 
-  const clearAll = useCallback(() => {
-    clearIncidentsStorage();
+  const clearAll = useCallback(async () => {
+    await incidentRepository.clear();
     setIncidents([]);
     setStorageError(null);
     setDemoSeeded(false);
   }, []);
 
   const analytics = computeIncidentAnalytics(incidents);
+  const extendedAnalytics = computeExtendedInsights(incidents);
 
   return {
     incidents,
@@ -82,6 +80,7 @@ export function useIncidents() {
     storageError,
     demoSeeded,
     analytics,
+    extendedAnalytics,
     upsertIncident,
     mergeDemoIncidents,
     removeDemoIncidents,

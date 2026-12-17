@@ -1,7 +1,11 @@
 import OpenAI from "openai";
 import { diagnosisSchema } from "@/lib/validation";
 import { buildDebugUserPrompt, DEBUGGING_SYSTEM_PROMPT } from "@/lib/prompts";
-import type { DiagnosisResult, MemoryEvidencePayload } from "@/types/devrecall";
+import type {
+  DiagnosisResult,
+  IntegrationDiagnosticStatus,
+  MemoryEvidencePayload,
+} from "@/types/devrecall";
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
@@ -34,8 +38,67 @@ function getGroqClient(): OpenAI {
   });
 }
 
+export async function checkGroqDiagnostic(): Promise<{
+  configured: boolean;
+  diagnosticStatus: IntegrationDiagnosticStatus;
+  model: string;
+  errorMessage?: string;
+}> {
+  const { apiKey, model, configured } = getGroqConfig();
+  if (!configured) {
+    return {
+      configured: false,
+      diagnosticStatus: "configuration_missing",
+      model,
+      errorMessage: "GROQ_API_KEY is not configured.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${GROQ_BASE_URL}/models`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        configured: true,
+        diagnosticStatus: "authentication_failed",
+        model,
+        errorMessage: "Groq API key was rejected (HTTP 401/403).",
+      };
+    }
+
+    if (!res.ok) {
+      return {
+        configured: true,
+        diagnosticStatus: "service_unavailable",
+        model,
+        errorMessage: `Groq models check returned HTTP ${res.status}.`,
+      };
+    }
+
+    return {
+      configured: true,
+      diagnosticStatus: "connected",
+      model,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      diagnosticStatus: "service_unavailable",
+      model,
+      errorMessage:
+        err instanceof Error ? err.message : "Unable to reach Groq API.",
+    };
+  }
+}
+
 function extractJsonPayload(rawText: string): unknown {
-  // Strip optional reasoning blocks (e.g., <think>...</think>) or markdown code fences
   let cleaned = rawText
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .trim();
@@ -68,6 +131,10 @@ export class GroqDiagnosisError extends Error {
   }
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function generateDiagnosisWithGroq(params: {
   errorMessage: string;
   language?: string;
@@ -90,21 +157,40 @@ export async function generateDiagnosisWithGroq(params: {
   const userPrompt = buildDebugUserPrompt(params);
 
   let rawContent = "";
-  try {
-    const completion = await client.chat.completions.create({
-      model,
-      temperature: 0.2,
-      max_tokens: 2400,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: DEBUGGING_SYSTEM_PROMPT },
-        { role: "user", content: userPrompt },
-      ],
-    });
+  let lastErr: unknown;
 
-    rawContent = completion.choices?.[0]?.message?.content || "";
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const completion = await client.chat.completions.create({
+        model,
+        temperature: 0.2,
+        max_tokens: 2800,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: DEBUGGING_SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+      });
+
+      rawContent = completion.choices?.[0]?.message?.content || "";
+      lastErr = undefined;
+      break;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient = /429|502|503|504|rate limit|timeout|ECONNRESET|fetch failed/i.test(
+        msg
+      );
+      if (attempt === 0 && isTransient && !/401|unauthorized|invalid_api_key/i.test(msg)) {
+        await sleep(650);
+        continue;
+      }
+      break;
+    }
+  }
+
+  if (lastErr) {
+    const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
     if (/401|invalid_api_key|incorrect api key|unauthorized/i.test(msg)) {
       throw new GroqDiagnosisError(
         "Groq API authentication failed. Verify GROQ_API_KEY.",
@@ -123,10 +209,7 @@ export async function generateDiagnosisWithGroq(params: {
         504
       );
     }
-    throw new GroqDiagnosisError(
-      `Groq API request failed: ${msg}`,
-      502
-    );
+    throw new GroqDiagnosisError(`Groq API request failed: ${msg}`, 502);
   }
 
   if (!rawContent.trim()) {

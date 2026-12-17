@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { DebuggingTimeline } from "@/components/debug/DebuggingTimeline";
 import { DiagnosisView } from "@/components/debug/DiagnosisView";
 import { FeedbackPanel } from "@/components/debug/FeedbackPanel";
 import { HindsightEvidencePanel } from "@/components/debug/HindsightEvidencePanel";
@@ -324,12 +325,23 @@ function IncidentsContent() {
                   <HindsightEvidencePanel
                     memoryEvidence={selectedIncident.memoryEvidence}
                     memoryInfluence={selectedIncident.diagnosis.memoryInfluence}
+                    previousFailedApproachesWarning={
+                      selectedIncident.diagnosis.previousFailedApproachesWarning
+                    }
                   />
 
                   <DiagnosisView
                     diagnosis={selectedIncident.diagnosis}
                     incidentId={selectedIncident.id}
                   />
+
+                  {selectedIncident.timeline &&
+                    selectedIncident.timeline.length > 0 && (
+                      <DebuggingTimeline
+                        incidentId={selectedIncident.id}
+                        events={selectedIncident.timeline}
+                      />
+                    )}
 
                   <FeedbackPanel
                     incident={selectedIncident}

@@ -58,6 +58,7 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
         throw new Error(data.error || "Failed to submit debugging feedback.");
       }
 
+      const submittedAt = data.submittedAt || new Date().toISOString();
       const feedback: IncidentFeedback = {
         outcome,
         chosenSolution: outcome === "resolved" ? chosenSolution : undefined,
@@ -68,13 +69,42 @@ export function FeedbackPanel({ incident, onFeedbackSaved }: FeedbackPanelProps)
             : undefined,
         retainedToHindsight: Boolean(data.retainedToHindsight),
         retentionError: data.errorMessage,
-        submittedAt: data.submittedAt || new Date().toISOString(),
+        submittedAt,
       };
+
+      const nextTimeline = [
+        ...(incident.timeline ?? []),
+        {
+          id: `evt-feedback-${Date.now()}`,
+          event:
+            outcome === "resolved"
+              ? "Developer marked incident resolved"
+              : "Developer marked incident unresolved",
+          timestamp: submittedAt,
+          status: outcome === "resolved" ? ("completed" as const) : ("info" as const),
+          details:
+            outcome === "resolved"
+              ? `Confirmed fix: ${chosenSolution}`
+              : developerNotes.trim() || "Recorded unresolved troubleshooting attempt",
+        },
+        {
+          id: `evt-retain-${Date.now() + 1}`,
+          event: data.retainedToHindsight
+            ? "Hindsight memory retention completed"
+            : "Hindsight memory retention failed",
+          timestamp: new Date().toISOString(),
+          status: data.retainedToHindsight ? ("completed" as const) : ("failed" as const),
+          details: data.retainedToHindsight
+            ? `Stored as ${data.documentId || incident.id}`
+            : data.errorMessage || "Unable to persist to Hindsight",
+        },
+      ];
 
       const updatedRecord: IncidentRecord = {
         ...incident,
         status: outcome,
         feedback,
+        timeline: nextTimeline,
         updatedAt: feedback.submittedAt,
       };
 

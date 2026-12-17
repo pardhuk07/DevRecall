@@ -36,6 +36,17 @@ export const debugRequestSchema = z.object({
 
 export type DebugRequestPayload = z.infer<typeof debugRequestSchema>;
 
+export const potentialCauseSchema = z.object({
+  cause: z.string().min(1),
+  likelihood: z.enum(["high", "medium", "low"]).default("medium"),
+  origin: z
+    .enum(["observed_fact", "historical_observation", "ai_hypothesis"])
+    .default("ai_hypothesis"),
+  supportingEvidence: z.array(z.string()).default([]),
+  historicalMatches: z.array(z.string()).default([]),
+  verificationSteps: z.array(z.string()).default([]),
+});
+
 export const diagnosisSolutionSchema = z.object({
   title: z.string().min(1),
   steps: z.array(z.string().min(1)).min(1),
@@ -47,12 +58,14 @@ export const diagnosisSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),
   rootCause: z.string().min(1),
+  potentialCauses: z.array(potentialCauseSchema).optional().default([]),
   severity: z.enum(["low", "medium", "high", "critical"]),
   confidence: z.number().min(0).max(1),
   evidence: z.array(z.string()),
   solutions: z.array(diagnosisSolutionSchema).min(1),
   prevention: z.array(z.string()),
   memoryInfluence: z.string(),
+  previousFailedApproachesWarning: z.string().optional().default(""),
   requiresMoreInformation: z.boolean(),
   additionalInformationNeeded: z.array(z.string()),
 });

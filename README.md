@@ -2,87 +2,88 @@
 
 **Debug once. Remember forever. Ship with confidence.**
 
-DevRecall is an AI-powered debugging and incident memory workbench built with Next.js, Groq, and **Hindsight** (`@vectorize-io/hindsight-client`). Instead of treating every stack trace as a stateless prompt, DevRecall recalls prior debugging incidents, confirmed solutions, and failed troubleshooting paths from persistent Hindsight memory before generating root-cause analysis.
+> An AI-powered debugging agent that uses Groq and Hindsight persistent memory to analyse errors, recall previous debugging experiences, and learn from successful and unsuccessful fixes.
 
 ---
 
 ## Problem Statement
 
-Engineering teams repeatedly lose hours re-debugging familiar errors—misconfigured environment variables, database connection drops, hydration mismatches, TLS mismatches, or framework upgrade regressions—because prior debugging context stays buried in chat threads or personal memory.
+Engineering teams repeatedly lose hours re-debugging familiar errors—misconfigured environment variables, database connection drops, hydration mismatches, TLS mismatches, or dependency issues—because prior debugging context stays scattered across chat logs or personal memory.
 
-## Our Solution
+## Proposed Solution
 
-DevRecall creates a closed-loop debugging workflow:
-1. **Redact & Validate**: Incoming logs, code snippets, and context are validated with Zod and scrubbed for secrets/API tokens before leaving the server.
-2. **Recall Memory**: Hindsight searches historical debugging experiences matching the current error, language, and framework.
-3. **Reason with Context**: Groq analyzes the current error alongside recalled historical evidence while separating facts from hypotheses.
-4. **Verify & Retain**: Developer feedback (`Resolved` or `Not Resolved`) controls what gets retained in Hindsight—storing confirmed solutions as proven fixes and unsuccessful attempts as negative evidence.
+DevRecall turns debugging into a continuous learning loop backed by **Hindsight** persistent memory and **Groq** fast structured inference:
+1. **Redact & Validate**: Incoming stack traces, code snippets, and context are validated with Zod and scrubbed for secrets before leaving the server.
+2. **Recall & Score Relevance**: Hindsight searches historical debugging incidents; `memory-relevance.ts` deduplicates results, classifies matches (`highly_relevant`, `related`, `weakly_related`), and filters out noise.
+3. **Root-Cause Evidence Diagnosis**: Groq analyzes the current error alongside relevant historical context, separating observed error facts, historical observations, and AI hypotheses—and explicitly warning if a previous approach failed.
+4. **Verify & Retain**: Developer feedback (`Resolved` or `Not Resolved`) controls what gets retained in Hindsight, building institutional debugging memory over time.
 
 ---
 
 ## Main Features
 
-- **Engineering Overview (`/`)**: Real-time KPI summary, Recharts debugging activity & language distribution charts, recent incident log, and memory intelligence panel.
-- **New Debugging Workbench (`/debug`)**: Monospaced error/stack trace console, language/framework/environment selectors, structured 9-section diagnosis output, dedicated **Hindsight Memory** evidence panel, and **Resolved / Not Resolved** feedback retention.
-- **Memory vs Baseline Comparison**: On-demand side-by-side comparison showing a memory-free baseline diagnosis next to a Hindsight memory-aware diagnosis.
-- **Incident History (`/incidents`)**: Searchable, filterable incident table backed by browser `localStorage` with an accessible Radix UI slide-over detail inspector.
-- **Memory Vault (`/memory`)**: Live Hindsight bank connection status, natural-language `recall()` search, `reflect()` cross-incident pattern synthesis, and memory cards distinguishing resolved fixes from failed attempts.
-- **Insights Dashboard (`/insights`)**: Real analytics calculated from recorded sessions and confirmed outcomes (no fabricated metrics).
-- **Controlled Demo Mode**: One-click `LOAD DEMO MEMORY` seeding with deterministic document IDs (`devrecall-demo-*`) and explicit `Synthetic Demo` labels.
+- **Engineering Overview (`/`)**: Real-time KPI summary, Recharts activity & technology distribution charts, **Recurring Pattern Detection**, recent incidents, and Memory Intelligence panel.
+- **New Debugging Workbench (`/debug`)**: Monospaced stack trace console, language/framework/environment selectors, **Root Cause Evidence Engine**, **What DevRecall Remembered** relevance breakdown, failed-attempt warnings, **Investigation Timeline**, **Baseline vs DevRecall Comparison**, and **Resolved / Not Resolved** retention.
+- **Incident History (`/incidents`)**: Searchable, filterable incident table backed by `IncidentRepository` (`LocalStorageIncidentRepository` MVP) with slide-over detail inspector and timeline.
+- **Memory Vault (`/memory`)**: Live Hindsight bank connection status, memory stats, natural-language `recall()` search, `reflect()` cross-incident pattern synthesis, and interactive **Engineering Memory Graph** (zoom, pan, search, layer filters, node inspector).
+- **Engineering Insights (`/insights`)**: Recharts analytics across activity over time, languages, frameworks, error categories, severity, resolution rate, recurring patterns, and successful vs unsuccessful approaches.
+- **Settings & Diagnostics (`/settings`)**: Real integration status (`Connected`, `Configuration Missing`, `Authentication Failed`, `Service Unavailable`) for Groq & Hindsight, demo seeding controls, and security summary.
 
 ---
 
-## Architecture Diagram
+## Architecture
 
 ```
-+-------------------------------------------------------------------+
-|                     Next.js App Router UI                         |
-|  Overview (/)  |  Debug (/debug)  |  Incidents  |  Memory Vault   |
-+------------------------------+------------------------------------+
-                               |
-         +---------------------+---------------------+
-         |                     |                     |
-         v                     v                     v
-  POST /api/debug      POST /api/feedback     GET /api/memory
-  - Zod validation     - Deduplication        - listMemories()
-  - Secret redaction   - Narrative builder    - recall(query)
-         |                     |              - reflect(prompt)
-         +----------+----------+                     |
-                    |                                |
-                    v                                v
-        +-----------------------+        +-----------------------+
-        |  Groq OpenAI-Compat   |        |   Hindsight Client    |
-        |  openai/gpt-oss-120b  |        |  @vectorize-io/       |
-        |  (Structured JSON)    |        |   hindsight-client    |
-        +-----------------------+        +-----------------------+
-                                                     |
-                                                     v
-                                         +-----------------------+
-                                         |  Hindsight Memory     |
-                                         |  Bank (Persistent)    |
-                                         +-----------------------+
++-------------------------------------------------------------------------+
+|                        Next.js App Router UI                            |
+|  Overview (/) | New Debug (/debug) | Incidents | Memory Vault | Insights|
++------------------------------------+------------------------------------+
+                                     |
+          +--------------------------+--------------------------+
+          |                          |                          |
+          v                          v                          v
+   POST /api/debug           POST /api/feedback          GET /api/memory
+   - Rate limit & Zod        - Rate limit & Zod          - listMemories()
+   - Secret redaction        - Deduplication             - recall(query)
+   - Relevance scoring       - Outcome narrative         - reflect(prompt)
+          |                          |                          |
+          +------------+-------------+                          |
+                       |                                        |
+                       v                                        v
+           +-----------------------+              +-----------------------+
+           | Groq OpenAI-Compat    |              |   Hindsight Client    |
+           | openai/gpt-oss-120b   |              |  @vectorize-io/       |
+           | (Structured JSON)     |              |   hindsight-client    |
+           +-----------------------+              +-----------+-----------+
+                                                              |
+                                                              v
+                                                  +-----------------------+
+                                                  |  Hindsight Memory     |
+                                                  |  Bank (Persistent)    |
+                                                  +-----------------------+
 ```
+
+---
+
+## Hindsight Integration & Memory Lifecycle
+
+Inside `src/lib/hindsight.ts` and `src/lib/memory-relevance.ts`:
+- **Bank Initialization**: Lazily checks `/v1/default/banks/{bank_id}/config` (with fallback to legacy `/profile` for older self-hosted servers) and creates the bank only if missing (`404`).
+- **Recall & Relevance Filtering**: Queries Hindsight before diagnosis, deduplicates returned memories, evaluates overlap across error tokens, language, framework, and resolution outcome, and filters weakly related items before prompting Groq.
+- **Retain Lifecycle**:
+  - `Resolved` → stores verified root cause, developer-confirmed fix, and verification notes.
+  - `Not Resolved` → stores the failed approach and follow-up error explicitly as unresolved negative evidence so DevRecall warns future sessions not to repeat it blindly.
+- **Reflect**: Synthesizes recurring cross-incident patterns inside the Memory Vault.
 
 ---
 
 ## Technology Stack
 
 - **Frontend**: Next.js (App Router), React, TypeScript, Tailwind CSS, Radix UI (`@radix-ui/react-dialog`), Lucide React, Framer Motion, Recharts
-- **Backend**: Next.js Route Handlers, Zod
+- **Backend**: Next.js Route Handlers, Zod, in-memory rate limiting, secret redaction
 - **AI Inference**: Groq (`https://api.groq.com/openai/v1` via `openai` SDK)
 - **Persistent Memory**: `@vectorize-io/hindsight-client`
-- **Session Incident Log**: Browser `localStorage` (MVP client-side structured incident table)
-
----
-
-## Where Hindsight Is Used
-
-Every core Hindsight SDK operation is integrated inside `src/lib/hindsight.ts`:
-- `createOrUpdateBank` / `/config` / `listBanks`: Lazily ensures the configured memory bank exists without recreating it on every request, and powers live connection status on `/api/health`.
-- `recall(bankId, query, { budget: "mid", maxTokens: 1600 })`: Runs before every `/api/debug` diagnosis to retrieve relevant historical debugging experiences, and powers natural-language search in `/memory`.
-- `retainMemories` (`retain` endpoint with `document_id`, `context`, `timestamp`, `metadata`): Persists developer-confirmed `resolved` experiences and `unresolved` attempts via `/api/feedback` as well as idempotent demo seeding via `/api/demo/seed`.
-- `listMemories(bankId, { limit, offset })`: Populates the Memory Vault and Overview memory counts.
-- `reflect(bankId, prompt)`: Powers optional cross-incident synthesis inside the Memory Vault.
+- **Persistence Abstraction**: `IncidentRepository` interface (`LocalStorageIncidentRepository` MVP)
 
 ---
 
@@ -96,7 +97,7 @@ npm install
 
 ### 2. Configure environment variables
 
-Copy `.env.example` to `.env.local` and fill in your credentials:
+Copy `.env.example` to `.env.local` and add your keys:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
@@ -107,11 +108,11 @@ HINDSIGHT_API_KEY=your_hindsight_api_key
 HINDSIGHT_BANK_ID=devrecall-demo
 ```
 
-> Never commit `.env.local` to Git. All API keys remain strictly server-side inside Next.js Route Handlers.
+> Never commit `.env.local`. All API keys remain strictly server-side.
 
 ---
 
-## Local Development
+## Running Locally & Verification
 
 ```bash
 npm run dev
@@ -119,9 +120,24 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Verify production compilation and types:
+Typecheck, lint, and build verification:
 
 ```bash
 npm run typecheck
+npm run lint
 npm run build
 ```
+
+### Core Testing Scenarios
+1. **Fresh Incident**: Submit a unique error → verify diagnosis + `"No relevant historical debugging experience found."`
+2. **Resolved Retention**: Mark solution `Resolved` → verify confirmation and memory saved in Hindsight.
+3. **Historical Recall**: Submit a related error → verify `What DevRecall Remembered` displays relevance classification and memory influence.
+4. **Failed Attempt Learning**: Mark an incident `Not Resolved` → verify future related diagnoses surface **Previous Unsuccessful Approach Detected**.
+5. **Memory vs Baseline Comparison**: Toggle comparison to inspect stateless vs Hindsight-assisted diagnosis side by side.
+6. **API Failure & Security**: Verify invalid credentials surface clear errors without false retention claims and zero secrets appear client-side.
+
+---
+
+## GitHub Repository Topics
+
+`ai-agent` · `debugging` · `hindsight` · `groq` · `nextjs` · `typescript` · `persistent-memory` · `developer-tools` · `llm`

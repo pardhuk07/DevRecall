@@ -233,9 +233,11 @@ export async function checkHindsightHealth(): Promise<HindsightHealthStatus> {
   if (!isHindsightConfigured()) {
     return {
       status: "disconnected",
+      diagnosticStatus: "configuration_missing",
       configured: false,
       bankId: cfg.bankId,
       baseUrlHost: cfg.baseUrlHost,
+      lastCheckedAt: new Date().toISOString(),
       errorMessage: "HINDSIGHT_API_KEY is not configured.",
     };
   }
@@ -255,19 +257,25 @@ export async function checkHindsightHealth(): Promise<HindsightHealthStatus> {
 
     return {
       status: "connected",
+      diagnosticStatus: "connected",
       configured: true,
       bankId: cfg.bankId,
       baseUrlHost: cfg.baseUrlHost,
       bankName,
+      lastCheckedAt: new Date().toISOString(),
     };
   } catch (err) {
     ensuredBankId = null;
+    const message = formatHindsightError(err);
+    const isAuth = /authentication failed|401|403|invalid api key/i.test(message);
     return {
       status: "error",
+      diagnosticStatus: isAuth ? "authentication_failed" : "service_unavailable",
       configured: true,
       bankId: cfg.bankId,
       baseUrlHost: cfg.baseUrlHost,
-      errorMessage: formatHindsightError(err),
+      lastCheckedAt: new Date().toISOString(),
+      errorMessage: message,
     };
   }
 }
@@ -325,6 +333,7 @@ export async function recallDebuggingMemories(params: {
         id?: string;
         text?: string;
         type?: string | null;
+        context?: string | null;
         mentioned_at?: string | null;
         document_id?: string | null;
         documentId?: string | null;
@@ -336,7 +345,7 @@ export async function recallDebuggingMemories(params: {
       ? recallResponse.results
       : [];
 
-    const limit = params.limit ?? 5;
+    const limit = params.limit ?? 8;
     const memories: RecalledMemory[] = rawResults
       .filter((item) => typeof item?.text === "string" && item.text.trim().length > 0)
       .slice(0, limit)
@@ -344,6 +353,7 @@ export async function recallDebuggingMemories(params: {
         id: item.id || `mem-${idx + 1}`,
         text: (item.text || "").trim(),
         type: item.type ?? null,
+        context: item.context ?? null,
         mentionedAt: item.mentioned_at ?? null,
         documentId: item.documentId ?? item.document_id ?? null,
         metadata: item.metadata,
